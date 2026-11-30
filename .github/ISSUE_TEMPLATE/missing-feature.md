@@ -1,13 +1,13 @@
 ---
 name: Missing feature
-about: Suggest an idea for reedline
+about: Suggest an idea for ruline
 title: ''
 labels: enhancement
 assignees: ''
 
 ---
 
-Let us know about features you really want to see in reedline. 
+Let us know about features you really want to see in ruline. 
 
 ## References
 

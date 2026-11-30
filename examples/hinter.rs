@@ -1,4 +1,4 @@
-// Create a reedline object with in-line hint support.
+// Create a ruline object with in-line hint support.
 // cargo run --example hinter
 //
 // Fish-style history based hinting.

@@ -1,4 +1,4 @@
-// Create a reedline object with highlighter support.
+// Create a ruline object with highlighter support.
 // cargo run --example highlighter
 //
 // unmatched input is marked red, matched input is marked green
@@ -10,7 +10,7 @@ fn main() -> io::Result<()> {
         "test".into(),
         "hello world".into(),
         "hello world reedline".into(),
-        "this is the reedline crate".into(),
+        "this is the ruline crate".into(),
     ];
     let mut line_editor =
         Reedline::create().with_highlighter(Box::new(ExampleHighlighter::new(commands)));

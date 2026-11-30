@@ -145,7 +145,7 @@ pub(crate) struct SequenceLookup {
 /// Main definition of editor keybindings
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Keybindings {
-    /// Defines a keybinding for a reedline event
+    /// Defines a keybinding for a ruline event
     pub bindings: HashMap<KeyCombination, ReedlineEvent>,
     /// Multi-key sequences. Kept out of the public single-key map so direct
     /// edits to `bindings` cannot leave a stale trie behind.
@@ -400,7 +400,7 @@ pub fn add_common_navigation_bindings(kb: &mut Keybindings) {
     // beginning/end-of-history in emacs only (`\e<`/`\e>` —
     // emacs_keymap.c:399/:401) and unbound in the vi maps
     // (`bind -m vi-insert -p` reports both "not bound"). The emacs table
-    // binds them to the history events; helix re-adds its reedline-native
+    // binds them to the history events; helix re-adds its ruline-native
     // buffer-start/end moves in `add_helix_navigation_overrides` since it
     // has no GNU counterpart to conform to.
 }

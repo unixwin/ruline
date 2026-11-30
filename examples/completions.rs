@@ -1,7 +1,7 @@
-// Create a reedline object with tab completions support
+// Create a ruline object with tab completions support
 // cargo run --example completions
 //
-// "t" [Tab] will allow you to select the completions "test" and "this is the reedline crate"
+// "t" [Tab] will allow you to select the completions "test" and "this is the ruline crate"
 // [Enter] to select the chosen alternative
 
 use ruline::{
@@ -49,7 +49,7 @@ fn main() -> io::Result<()> {
         "hello world 1".into(),
         "hello world 2".into(),
         "hello another very large option for hello word that will force one column".into(),
-        "this is the reedline crate".into(),
+        "this is the ruline crate".into(),
         "abaaabas".into(),
         "abaaacas".into(),
         "ababac".into(),

@@ -15,8 +15,8 @@ use std::{
 /// let commands = vec![
 ///  "test".into(),
 ///  "hello world".into(),
-///  "hello world reedline".into(),
-///  "this is the reedline crate".into(),
+///  "hello world ruline".into(),
+///  "this is the ruline crate".into(),
 /// ];
 /// let completer = Box::new(DefaultCompleter::new_with_wordlen(commands.clone(), 2));
 ///
@@ -413,7 +413,7 @@ mod tests {
     fn default_completer_with_start_strings() {
         let mut completions = DefaultCompleter::default();
         completions.insert(
-            ["this is the reedline crate", "test"]
+            ["this is the ruline crate", "test"]
                 .iter()
                 .map(|s| s.to_string())
                 .collect(),
@@ -435,7 +435,7 @@ mod tests {
                     ..Default::default()
                 },
                 Suggestion {
-                    value: "this is the reedline crate".into(),
+                    value: "this is the ruline crate".into(),
                     description: None,
                     style: None,
                     extra: None,
@@ -444,7 +444,7 @@ mod tests {
                     ..Default::default()
                 },
                 Suggestion {
-                    value: "this is the reedline crate".into(),
+                    value: "this is the ruline crate".into(),
                     description: None,
                     style: None,
                     extra: None,

@@ -1,7 +1,7 @@
-//! # reedline `\|/`
+//! # ruline `\|/`
 //! # A readline replacement written in Rust
 //!
-//! Reedline is a project to create a line editor (like bash's `readline` or
+//! ruline is a project to create a line editor (like bash's `readline` or
 //! zsh's `zle`) that supports many of the modern conveniences of CLIs,
 //! including syntax highlighting, completions, multiline support, Unicode
 //! support, and more.  It is currently primarily developed as the interactive
@@ -11,7 +11,7 @@
 //! ## Basic example
 //!
 //! ```rust,no_run
-//! // Create a default reedline object to handle user input
+//! // Create a default ruline object to handle user input
 //!
 //! use ruline::{DefaultPrompt, Reedline, Signal};
 //!
@@ -37,7 +37,7 @@
 //! ## Integrate with custom keybindings
 //!
 //! ```rust
-//! // Configure reedline with custom keybindings
+//! // Configure ruline with custom keybindings
 //!
 //! //Cargo.toml
 //! //    [dependencies]
@@ -62,7 +62,7 @@
 //! ## Integrate with [`History`]
 //!
 //! ```rust,no_run
-//! // Create a reedline object with history support, including history size limits
+//! // Create a ruline object with history support, including history size limits
 //!
 //! use ruline::{FileBackedHistory, Reedline};
 //!
@@ -77,15 +77,15 @@
 //! ## Integrate with custom syntax [`Highlighter`]
 //!
 //! ```rust
-//! // Create a reedline object with highlighter support
+//! // Create a ruline object with highlighter support
 //!
 //! use ruline::{ExampleHighlighter, Reedline};
 //!
 //! let commands = vec![
 //!   "test".into(),
 //!   "hello world".into(),
-//!   "hello world reedline".into(),
-//!   "this is the reedline crate".into(),
+//!   "hello world ruline".into(),
+//!   "this is the ruline crate".into(),
 //! ];
 //! let mut line_editor =
 //! Reedline::create().with_highlighter(Box::new(ExampleHighlighter::new(commands)));
@@ -94,15 +94,15 @@
 //! ## Integrate with custom tab completion
 //!
 //! ```rust
-//! // Create a reedline object with tab completions support
+//! // Create a ruline object with tab completions support
 //!
 //! use ruline::{default_emacs_keybindings, ColumnarMenu, DefaultCompleter, Emacs, KeyCode, KeyModifiers, Reedline, ReedlineEvent, ReedlineMenu, MenuBuilder};
 //!
 //! let commands = vec![
 //!   "test".into(),
 //!   "hello world".into(),
-//!   "hello world reedline".into(),
-//!   "this is the reedline crate".into(),
+//!   "hello world ruline".into(),
+//!   "this is the ruline crate".into(),
 //! ];
 //! let completer = Box::new(DefaultCompleter::new_with_wordlen(commands.clone(), 2));
 //! // Use the interactive menu to select options from the completer
@@ -129,7 +129,7 @@
 //! ## Integrate with [`Hinter`] for fish-style history autosuggestions
 //!
 //! ```rust
-//! // Create a reedline object with in-line hint support
+//! // Create a ruline object with in-line hint support
 //!
 //! //Cargo.toml
 //! //    [dependencies]
@@ -151,7 +151,7 @@
 //! ## Integrate with custom line completion [`Validator`]
 //!
 //! ```rust
-//! // Create a reedline object with line completion validation support
+//! // Create a ruline object with line completion validation support
 //!
 //! use ruline::{DefaultValidator, Reedline};
 //!
@@ -163,7 +163,7 @@
 //! ## Use custom [`EditMode`]
 //!
 //! ```rust
-//! // Create a reedline object with custom edit mode
+//! // Create a ruline object with custom edit mode
 //! // This can define a keybinding setting or enable vi-emulation
 //! use ruline::{
 //!     default_vi_insert_keybindings, default_vi_normal_keybindings,

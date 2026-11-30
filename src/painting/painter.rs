@@ -875,7 +875,7 @@ impl Painter {
 
     /// Mark `prompt_start_row` as possibly out of sync — the next
     /// `repaint_buffer` will re-query the terminal. Call from any path
-    /// that lets something other than reedline's rendering move the
+    /// that lets something other than ruline's rendering move the
     /// cursor (e.g. `$EDITOR`).
     pub(crate) fn invalidate_prompt_start_row(&mut self) {
         self.prompt_start_row.invalidate();

@@ -10,16 +10,16 @@
 //! installed on the [`Reedline`](crate::Reedline) via
 //! [`with_paste_interceptor`](crate::Reedline::with_paste_interceptor), an
 //! edit that is a lone `PasteSystem` calls [`PasteInterceptor::on_paste`] instead
-//! of the default clipboard-read-and-insert, and reedline inserts whatever the
+//! of the default clipboard-read-and-insert, and ruline inserts whatever the
 //! hook decides (or nothing).
 //!
 //! The trait is intentionally generic (no application-specific concepts). The
 //! interceptor itself is responsible for reading the clipboard (text and/or
-//! image) — reedline does not pass the clipboard content in, because a host that
+//! image) — ruline does not pass the clipboard content in, because a host that
 //! wants to reference-ify a paste typically needs the raw bytes anyway (e.g. an
 //! image), which the default text-only `PasteSystem` path never exposes.
 
-/// What reedline should do after a `PasteInterceptor` handles a paste.
+/// What ruline should do after a `PasteInterceptor` handles a paste.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PasteAction {
     /// Insert this string into the buffer at the cursor (a placeholder token,
@@ -33,7 +33,7 @@ pub enum PasteAction {
 /// A host hook invoked when an edit consisting of a lone
 /// `EditCommand::PasteSystem` fires and an interceptor is installed.
 /// Implementations read the clipboard themselves and return the
-/// [`PasteAction`] reedline should apply.
+/// [`PasteAction`] ruline should apply.
 ///
 /// Key events of one batch are fused into one edit, so a `PasteSystem` that
 /// shares its batch with other edits (a key typed right before it) takes the

@@ -1064,7 +1064,7 @@ fn chain_issue60_isearch_movement_after_failed_search_keeps_line() {
 /// search has no fini-then-execute path — `_rl_nsearch_dispatch`
 /// (search.c:308) reads raw characters and its default case inserts
 /// them into the search string; the buffer being edited *is* the
-/// search string. In reedline's event model the standalone movement
+/// search string. In ruline's event model the standalone movement
 /// events are the aliases of the same movements the `Edit` arm
 /// already applies to that string, so they move the point *within
 /// the search string* and the mode stays `NonIncrementalSearch` —

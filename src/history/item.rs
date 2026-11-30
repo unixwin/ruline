@@ -20,7 +20,7 @@ impl Display for HistoryItemId {
     }
 }
 
-/// Unique ID for the session in which reedline was run to disambiguate different sessions
+/// Unique ID for the session in which ruline was run to disambiguate different sessions
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistorySessionId(pub i64);
 impl HistorySessionId {

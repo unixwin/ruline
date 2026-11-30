@@ -1,4 +1,4 @@
-// Create a default reedline object to handle user input
+// Create a default ruline object to handle user input
 // to run:
 // cargo run --example external_printer
 

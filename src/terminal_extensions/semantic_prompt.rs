@@ -10,7 +10,7 @@
 //!
 //! - `A` - Marks the start of a prompt (with optional `k=` kind parameter)
 //! - `B` - Marks the end of prompt and start of user input
-//! - `C` - Marks the start of command execution (emitted by shell, not reedline)
+//! - `C` - Marks the start of command execution (emitted by shell, not ruline)
 //! - `D` - Marks the end of command execution with exit code (emitted by shell)
 //! - `P` - Sets a property (used for right prompt marker `k=r`)
 //!

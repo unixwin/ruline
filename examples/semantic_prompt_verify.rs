@@ -84,7 +84,7 @@ fn show_markers(markers: &dyn SemanticPromptMarkers, prefix: &str) {
         escape_for_display(&markers.command_input_start())
     );
     // Note: C (command_executed) and D (command_finished) markers are handled by the shell,
-    // not by reedline, as they relate to command execution lifecycle.
+    // not by ruline, as they relate to command execution lifecycle.
 }
 
 fn escape_for_display(s: &str) -> String {

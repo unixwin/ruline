@@ -1,6 +1,6 @@
 //! Parsing for the GNU readline / inputrc key syntax.
 //!
-//! reedline's own tables are written in Rust (`KeyModifiers`, `KeyCode`), but
+//! ruline's own tables are written in Rust (`KeyModifiers`, `KeyCode`), but
 //! frontends that mirror `bind`/`inputrc` entries receive the key as text:
 //! `"\C-x"`, `"\e[1~"`, `"^A"`, `"\M-f"`. This module turns that spelling into
 //! the pair a [`Keybindings`](crate::Keybindings) table stores, and splits a

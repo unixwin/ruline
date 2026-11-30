@@ -1964,7 +1964,7 @@ impl Editor {
 
     /// `rl_yank` (kill.c:509-525): insert the ring's current slot at the
     /// caret. GNU also drops the mark at the pre-insert point
-    /// (`_rl_set_mark_at_pos`) — reedline has no invisible mark, and opening
+    /// (`_rl_set_mark_at_pos`) — ruline has no invisible mark, and opening
     /// a selection there would let the next insert delete the yanked text,
     /// so only the insertion is kept. `YankPop` verifies the text instead.
     fn yank(&mut self) {

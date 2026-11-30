@@ -11,7 +11,7 @@ Modifiers are written `Ctrl`, `Alt` and `Shift`. In Vi mode a terminal that
 does not send `Alt` can press `Esc` first and then the key; Emacs and Helix
 read the two as separate keys.
 
-Some keys are a fallback chain: reedline tries each step and takes the first
+Some keys are a fallback chain: ruline tries each step and takes the first
 that applies. The tables write those with "otherwise".
 
 Vi and Helix add a modal layer, but the tables come first: a plain character
@@ -341,7 +341,7 @@ return to insert, and `v` toggles select mode. In select mode a motion extends
 the selection instead of replacing it.
 
 A count prefixes any modal key but `g`. Upstream reads `3gg` as "go to line
-3", which reedline has no target for yet, so a counted `g` is rejected and
+3", which ruline has no target for yet, so a counted `g` is rejected and
 drops both the count and the `g`: `3gh` and `3gl` act as a bare `h` and `l`,
 and the second `g` of `3gg` starts an ordinary goto. A count only multiplies
 modal keys: a bound chord typed after one fires once and drops the count, so
@@ -409,7 +409,7 @@ select mode both only extend.
 | `v` | Toggle select mode |
 | `Esc` | Collapse the selection in normal mode, leave select mode in select mode |
 
-Upstream keeps the selection on `Esc` in normal mode; reedline collapses it,
+Upstream keeps the selection on `Esc` in normal mode; ruline collapses it,
 since `;` is not available and this is otherwise the only way to drop one.
 
 #### Changes

@@ -1,9 +1,9 @@
-<!-- Thanks for contributing to Reedline! -->
+<!-- Thanks for contributing to ruline! -->
 
 ## Summary <!-- Must Have -->
 <!--
 Motivate this PR: why did you open it, how did you arrive at this solution?
-Mention any changes to Reedline's public API or observable behavior, or mention that there are none.
+Mention any changes to ruline's public API or observable behavior, or mention that there are none.
 -->
 
 ### Before <!-- Much Appreciated -->

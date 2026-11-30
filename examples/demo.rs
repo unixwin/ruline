@@ -58,7 +58,7 @@ fn main() -> ruline::Result<()> {
         "hello world 3".into(),
         "hello world 4".into(),
         "hello another very large option for hello word that will force one column".into(),
-        "this is the reedline crate".into(),
+        "this is the ruline crate".into(),
         "abaaacas".into(),
         "abaaac".into(),
         "abaaaxyc".into(),
@@ -106,7 +106,7 @@ fn main() -> ruline::Result<()> {
         .with_validator(Box::new(DefaultValidator))
         .with_ansi_colors(true);
 
-    // Adding default menus for the compiled reedline
+    // Adding default menus for the compiled ruline
     line_editor = line_editor
         .with_menu(ReedlineMenu::EngineCompleter(Box::new(
             ColumnarMenu::default().with_name("completion_menu"),

@@ -2,11 +2,11 @@
 // composing, and expand it back to the full text on submit.
 // cargo run --example paste_interceptor --features system_clipboard
 //
-// Without an interceptor, `EditCommand::PasteSystem` makes reedline read the
+// Without an interceptor, `EditCommand::PasteSystem` makes ruline read the
 // clipboard and insert the text verbatim, which floods the composer when the
 // clipboard holds a whole file. A `PasteInterceptor` hands that decision to the
 // host: `on_paste` reads the clipboard itself and returns what (if anything)
-// reedline should insert, and `expand_on_submit` may replace the buffer when
+// ruline should insert, and `expand_on_submit` may replace the buffer when
 // the line is submitted.
 //
 // Note the keybinding below. By default `PasteSystem` is only bound to
@@ -82,7 +82,7 @@ impl PasteInterceptor for PlaceholderInterceptor {
 
     fn expand_on_submit(&self, buffer: &str) -> Option<String> {
         // Called on submit, before the final repaint: the expanded text is
-        // what reedline paints, returns in `Signal::Success`, and records in
+        // what ruline paints, returns in `Signal::Success`, and records in
         // history. Read-only by contract: entries stay in the stash, so a
         // placeholder still expands if the line is composed again.
         let stash = self.stash.lock().expect("paste stash poisoned");

@@ -1,4 +1,4 @@
-// Create a reedline object with a custom prompt.
+// Create a ruline object with a custom prompt.
 // cargo run --example custom_prompt
 //
 // Pressing keys will increase the right prompt value

@@ -1,4 +1,4 @@
-# Reedline internal developer documentation
+# ruline internal developer documentation
 
 **Attention** The README files in the source folders are primarily intended to document the current implementation details and quirks as well as requirements we currently strive towards.
 It is not intended as the public documentation for library users!
@@ -7,7 +7,7 @@ The internal documents may get out of sync more easily and require good will by 
 
 ## Design requirements
 
-Reedline is currently developed as the bundled line editor for [nushell](https://github.com/nushell/nushell) but tries to remain agnostic of the actual language implementation so it can easily be used for other projects.
+ruline is currently developed as the bundled line editor for [nushell](https://github.com/nushell/nushell) but tries to remain agnostic of the actual language implementation so it can easily be used for other projects.
 As the feedback loop for nushell project contributors is typically the shortest, we might implicitly favour optimizations or changes driven by nushell's requirements.
 
 ### Core requirements

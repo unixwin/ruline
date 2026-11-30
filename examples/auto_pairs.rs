@@ -1,4 +1,4 @@
-// Create a reedline object with automatic pairs, plus a context-sensitive
+// Create a ruline object with automatic pairs, plus a context-sensitive
 // `Highlighter` that demonstrates an auto-pair veto.
 // cargo run --example auto_pairs
 
