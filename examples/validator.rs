@@ -1,4 +1,4 @@
-// Create a reedline object with a custom validator to break the line on unfinished input.
+// Create a ruline object with a custom validator to break the line on unfinished input.
 // cargo run --example validator
 //
 // Input "complete" followed by [Enter], will accept the input line (Signal::Succeed will be called)

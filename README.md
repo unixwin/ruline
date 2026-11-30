@@ -78,7 +78,7 @@ release cadence and do not treat its API as a compatibility constraint.
 
 The original MIT license and copyright notice are retained in full in
 [`LICENSE`](./LICENSE). **Thank you** to the Nushell Project and every
-reedline contributor — their MIT-licensed work is the foundation of this
+ruline contributor — their MIT-licensed work is the foundation of this
 project. Thank you also to Chet Ramey and the GNU readline contributors for
 the interface we target. No GPL code or headers are copied; the C declarations
 are clean-room.

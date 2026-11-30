@@ -12,7 +12,7 @@ use crate::{
 /// [`add_common_navigation_bindings`]. GNU binds those keys to
 /// beginning/end-of-history in emacs only (`\e<`/`\e>`) and to nothing in
 /// the vi maps, so they moved out of the common set; helix is ruline-native
-/// and keeps its reedline behavior.
+/// and keeps its ruline behavior.
 pub(crate) fn add_helix_buffer_jump_bindings(kb: &mut Keybindings) {
     use MotionTarget as MT;
     kb.add_binding(

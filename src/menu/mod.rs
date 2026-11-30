@@ -486,7 +486,7 @@ impl ReedlineMenu {
     /// leaving the painter's cached prompt anchor pointing at the wrong row.
     /// Reedline cannot tell whether a given completer does that, so any host completer
     /// is assumed to. [`HistoryMenu`](Self::HistoryMenu) is the one case it can rule
-    /// out: it is answered by reedline's own in-process [`HistoryCompleter`], which
+    /// out: it is answered by ruline's own in-process [`HistoryCompleter`], which
     /// never yields the terminal. See #1130.
     pub(crate) fn queries_host_completer(&self) -> bool {
         !matches!(self, Self::HistoryMenu(_))
@@ -714,7 +714,7 @@ mod tests {
     use rstest::rstest;
 
     /// The prompt anchor is only re-verified for menus that can run host code, since
-    /// that is the only thing reedline cannot see past. A history menu is answered
+    /// that is the only thing ruline cannot see past. A history menu is answered
     /// in-process, so it must not pay a `cursor::position()` round-trip per keystroke.
     /// See #1130.
     #[test]

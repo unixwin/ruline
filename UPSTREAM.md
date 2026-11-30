@@ -14,9 +14,10 @@ Everything after that starting point is ruline's own code and policy:
 - We do not merge nushell/reedline, do not follow its release cadence, and do
   not treat its API or feature set as a compatibility constraint. Fixes worth
   sharing may be offered upstream, but that is a courtesy, not a dependency.
-- The crate keeps the package name `reedline` during the ABI transition so
-  existing source and the niubash patch entry keep compiling. The product name
-  is **ruline**; the crate rename is tracked separately.
+- The crate is named `ruline` (package and import name) and starts its own
+  version line at `0.1.0`. It previously carried the transition-period
+  `reedline` package name; unixwin/ruline#9 tracks that rename, which is now
+  complete. The product name is **ruline**.
 
 Thank you to the Nushell Project and every reedline contributor: their
 MIT-licensed work is the foundation of ruline. See

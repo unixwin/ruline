@@ -50,7 +50,7 @@
 //! paste is coalesced and passed to [`PasteBurstHook::resolve_burst`].
 //!
 //! The trait is intentionally generic (no application-specific concepts). The
-//! detector state and timing thresholds live entirely on the host side; reedline
+//! detector state and timing thresholds live entirely on the host side; ruline
 //! only drives the hook from the read loop.
 //!
 //! This is a fallback for terminals that do not emit `Event::Paste`; where

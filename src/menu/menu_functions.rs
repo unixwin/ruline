@@ -1377,7 +1377,7 @@ mod tests {
     /// Mirrors demo example: `DefaultCompleter` suggests entries for the last word
     /// (replacing `th` or `he`) and for the whole line (replacing all of it).
     #[rstest]
-    // `this is the reedline crate` over `th` would repeat `this is `
+    // `this is the ruline crate` over `th` would repeat `this is `
     #[case::disagree("this is th", "this is th")]
     // `hello world` for the last word, `hello word` for the line
     #[case::agree_in_part(
@@ -1397,7 +1397,7 @@ mod tests {
                 "test".into(),
                 "hello world".into(),
                 "hello another very large option for hello word that will force one column".into(),
-                "this is the reedline crate".into(),
+                "this is the ruline crate".into(),
             ],
             2,
         );

@@ -48,7 +48,7 @@ pub enum AutoPairAction {
     BackspacePair,
 }
 
-/// Describes an automatic pairing behaviour that reedline is about to perform.
+/// Describes an automatic pairing behaviour that ruline is about to perform.
 ///
 /// Passed to [`crate::Highlighter::should_auto_pair`] so implementations can inspect the
 /// buffer and cursor to decide whether the behaviour should actually happen (e.g.

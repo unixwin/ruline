@@ -1,4 +1,4 @@
-// Create a reedline object with the experimental Helix edit mode.
+// Create a ruline object with the experimental Helix edit mode.
 // cargo run --example helix --features helix
 use crossterm::cursor::SetCursorStyle;
 use nu_ansi_term::Style;

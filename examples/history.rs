@@ -1,4 +1,4 @@
-// Create a reedline object with history support, including history size limits.
+// Create a ruline object with history support, including history size limits.
 // cargo run --example history
 //
 // A file `history.txt` will be created (or replaced).

@@ -15,7 +15,7 @@ pub struct Span {
 /// A shared, immutable list of completion suggestions.
 ///
 /// Held behind an [`Arc`] so a completer that caches results can hand the same
-/// list to reedline on every keystroke, without massive penalty
+/// list to ruline on every keystroke, without massive penalty
 pub type Suggestions = Arc<[Suggestion]>;
 
 impl Span {
@@ -61,8 +61,8 @@ impl CompletionOrigin {
 
 /// Longest common prefix extension computed by the completer.
 ///
-/// When present, reedline splices `insert` over `span` verbatim.
-/// Absent — reedline uses its own LCP derivation.
+/// When present, ruline splices `insert` over `span` verbatim.
+/// Absent — ruline uses its own LCP derivation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Partial {
     /// Buffer range to replace.

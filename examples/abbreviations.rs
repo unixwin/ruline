@@ -1,4 +1,4 @@
-// Create a default reedline object to handle user input
+// Create a default ruline object to handle user input
 // cargo run --example abbreviations
 //
 // You can browse the local (non persistent) history using Up/Down or Ctrl n/p.

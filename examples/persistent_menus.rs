@@ -1,4 +1,4 @@
-// Create a reedline object with persistent menus
+// Create a ruline object with persistent menus
 // cargo run --example persistent_menus
 //
 // "he" [Tab] opens the completion menu filtered to the "hello ..." entries.
@@ -59,7 +59,7 @@ fn main() -> io::Result<()> {
         "history 1".into(),
         "history 2".into(),
         "test".into(),
-        "this is the reedline crate".into(),
+        "this is the ruline crate".into(),
         "clear".into(),
         "exit".into(),
         "logout".into(),

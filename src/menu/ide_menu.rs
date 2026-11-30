@@ -1432,7 +1432,7 @@ mod tests {
         let commands = vec![
             "hello world 2".into(),
             "hello another very large option for hello word that will force one column".into(),
-            "this is the reedline crate".into(),
+            "this is the ruline crate".into(),
             "abaaabas".into(),
             "abaaacas".into(),
         ];

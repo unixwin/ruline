@@ -775,10 +775,10 @@ pub enum EditCommand {
     /// stack is empty, matching GNU's `rl_ding` on an empty
     /// `rl_undo_list`.
     ///
-    /// Caveat vs GNU: the revert target is the bottom of reedline's
+    /// Caveat vs GNU: the revert target is the bottom of ruline's
     /// undo stack — the buffer as it was when this line's editing
     /// began. GNU instead restores the current history entry's saved
-    /// original (`entry->data`); since reedline's undo coalesces
+    /// original (`entry->data`); since ruline's undo coalesces
     /// history navigation into one entry per hop, a recalled-then-edited
     /// entry reverts to the live line as it was before traversal, not
     /// to the entry's text.
@@ -1509,7 +1509,7 @@ pub enum ReedlineEvent {
     /// `C` forward byte, `D` backward byte; anything else dings.
     ArrowKeyPrefix,
 
-    /// In vi mode multiple reedline events can be chained while parsing the
+    /// In vi mode multiple ruline events can be chained while parsing the
     /// command or movement characters
     Multiple(Vec<ReedlineEvent>),
 

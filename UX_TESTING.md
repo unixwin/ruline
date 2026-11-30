@@ -116,7 +116,7 @@ entries that share a prefix with what you type.
 ## VI mode
 
 Run `cargo run --example demo -- --vi` (or construct `Vi` with the default
-insert/normal keybinding sets). Reedline Vi starts in **insert** mode. Full
+insert/normal keybinding sets). ruline Vi starts in **insert** mode. Full
 tables live in `KEYBINDINGS.md`; this checklist covers the gotchas most likely
 to break during refactors.
 

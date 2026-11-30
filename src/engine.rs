@@ -402,7 +402,7 @@ pub struct Reedline {
     yank_last_arg: Option<YankLastArgState>,
 
     // The history entry the line was last recalled to, this `read_line`
-    // — reedline's `where_history()` for `OperateAndGetNext` and
+    // — ruline's `where_history()` for `OperateAndGetNext` and
     // `YankLastArg`. `None` is the live line (fresh or walked back to).
     history_recall_pos: Option<HistoryItemId>,
 
@@ -752,7 +752,7 @@ fn invalidate_anchor_if_host_completer_runs(menu: &ReedlineMenu, painter: &mut P
 /// a pasted `@` or `{` on such layouts that way.
 ///
 /// Release events are skipped. With the kitty keyboard enhancement every key
-/// also yields a Release, which reedline's own `try_from` drops, so counting
+/// also yields a Release, which ruline's own `try_from` drops, so counting
 /// both would double every char.
 fn burst_char(event: &Event) -> Option<char> {
     match event {
@@ -1206,7 +1206,7 @@ impl Reedline {
         }
     }
 
-    /// Get a new history session id based on the current time and the first commit datetime of reedline
+    /// Get a new history session id based on the current time and the first commit datetime of ruline
     pub fn create_history_session_id() -> Option<HistorySessionId> {
         let nanos = match SystemTime::now().duration_since(SystemTime::UNIX_EPOCH) {
             Ok(n) => n.as_nanos() as i64,
@@ -1216,7 +1216,7 @@ impl Reedline {
         Some(HistorySessionId::new(nanos))
     }
 
-    /// Toggle whether reedline enables bracketed paste to reed copied content
+    /// Toggle whether ruline enables bracketed paste to reed copied content
     ///
     /// This currently alters the behavior for multiline pastes as pasting of regular text will
     /// execute after every complete new line as determined by the [`Validator`]. With enabled
@@ -1230,7 +1230,7 @@ impl Reedline {
         self
     }
 
-    /// Toggle whether reedline uses the kitty keyboard enhancement protocol
+    /// Toggle whether ruline uses the kitty keyboard enhancement protocol
     ///
     /// This allows us to disambiguate more events than the traditional standard
     /// Only available with a few terminal emulators.
@@ -1288,15 +1288,15 @@ impl Reedline {
     /// A builder to configure the tab completion
     /// # Example
     /// ```rust
-    /// // Create a reedline object with tab completions support
+    /// // Create a ruline object with tab completions support
     ///
     /// use ruline::{DefaultCompleter, Reedline};
     ///
     /// let commands = vec![
     ///   "test".into(),
     ///   "hello world".into(),
-    ///   "hello world reedline".into(),
-    ///   "this is the reedline crate".into(),
+    ///   "hello world ruline".into(),
+    ///   "this is the ruline crate".into(),
     /// ];
     /// let completer = Box::new(DefaultCompleter::new_with_wordlen(commands.clone(), 2));
     ///
@@ -1319,7 +1319,7 @@ impl Reedline {
     /// Install a paste interceptor. When set, a lone
     /// `EditCommand::PasteSystem` (Ctrl+Shift+V by default) calls
     /// [`PasteInterceptor::on_paste`](crate::PasteInterceptor::on_paste)
-    /// instead of the default clipboard-read-and-insert, and reedline inserts
+    /// instead of the default clipboard-read-and-insert, and ruline inserts
     /// whatever [`PasteAction`](crate::PasteAction) the hook returns. Requires
     /// the `system_clipboard` feature, which is what defines `PasteSystem`.
     #[cfg(feature = "system_clipboard")]
@@ -1468,15 +1468,15 @@ impl Reedline {
     /// A builder that configures the highlighter for your instance of the Reedline engine
     /// # Example
     /// ```rust
-    /// // Create a reedline object with highlighter support
+    /// // Create a ruline object with highlighter support
     ///
     /// use ruline::{ExampleHighlighter, Reedline};
     ///
     /// let commands = vec![
     ///   "test".into(),
     ///   "hello world".into(),
-    ///   "hello world reedline".into(),
-    ///   "this is the reedline crate".into(),
+    ///   "hello world ruline".into(),
+    ///   "this is the ruline crate".into(),
     /// ];
     /// let mut line_editor =
     /// Reedline::create().with_highlighter(Box::new(ExampleHighlighter::new(commands)));
@@ -1508,7 +1508,7 @@ impl Reedline {
     /// A builder which configures the history for your instance of the Reedline engine
     /// # Example
     /// ```rust,no_run
-    /// // Create a reedline object with history support, including history size limits
+    /// // Create a ruline object with history support, including history size limits
     ///
     /// use ruline::{FileBackedHistory, Reedline};
     ///
@@ -1528,7 +1528,7 @@ impl Reedline {
     /// A builder which configures history exclusion for your instance of the Reedline engine
     /// # Example
     /// ```rust,no_run
-    /// // Create a reedline instance with history that will *not* include commands starting with a space
+    /// // Create a ruline instance with history that will *not* include commands starting with a space
     ///
     /// use ruline::{FileBackedHistory, Reedline};
     ///
@@ -1549,7 +1549,7 @@ impl Reedline {
     /// A builder that configures the validator for your instance of the Reedline engine
     /// # Example
     /// ```rust
-    /// // Create a reedline object with validator support
+    /// // Create a ruline object with validator support
     ///
     /// use ruline::{DefaultValidator, Reedline};
     ///
@@ -1564,11 +1564,11 @@ impl Reedline {
 
     /// A builder that configures the alternate text editor used to edit the line buffer
     ///
-    /// You are responsible for providing a file path that is unique to this reedline session
+    /// You are responsible for providing a file path that is unique to this ruline session
     ///
     /// # Example
     /// ```rust,no_run
-    /// // Create a reedline object with vim as editor
+    /// // Create a ruline object with vim as editor
     ///
     /// use ruline::Reedline;
     /// use std::env::temp_dir;
@@ -1694,7 +1694,7 @@ impl Reedline {
         self
     }
 
-    /// A builder that enables reedline changing the cursor shape based on the current edit mode.
+    /// A builder that enables ruline changing the cursor shape based on the current edit mode.
     /// The current implementation sets the cursor shape when drawing the prompt.
     /// Do not use this if the cursor shape is set elsewhere, e.g. in the terminal settings or by ansi escape sequences.
     pub fn with_cursor_config(mut self, cursor_shapes: CursorConfig) -> Self {
@@ -1702,7 +1702,7 @@ impl Reedline {
         self
     }
 
-    /// A builder that configures whether reedline should immediately accept the input.
+    /// A builder that configures whether ruline should immediately accept the input.
     pub fn with_immediately_accept(mut self, immediately_accept: bool) -> Self {
         self.immediately_accept = immediately_accept;
         self
@@ -2562,7 +2562,7 @@ impl Reedline {
         let mut reedline_events: Vec<(ReedlineEvent, u16)> = vec![];
         // A detected paste burst is handled as ONE unit, bypassing the per-event
         // parse below. Routing each pasted char through `parse_event` is fragile:
-        // any event that maps to a non-`Edit` reedline event (a `/` slash-menu
+        // any event that maps to a non-`Edit` ruline event (a `/` slash-menu
         // trigger, a menu/history action, an un-reclassified Enter) hits the
         // fusing branch that FLUSHES the accumulated raw edits mid-loop
         // (`std::mem::take`), committing raw pasted text to the buffer before a
@@ -3032,7 +3032,7 @@ impl Reedline {
         // pre-paint `set_edit_mode` below still clamps no-command switches.
         self.editor.sync_edit_mode(self.edit_mode.edit_mode());
 
-        // Handle reedline events. Events parked by an earlier host-command
+        // Handle ruline events. Events parked by an earlier host-command
         // suspension run first, in their original order, ahead of this
         // batch's fresh input (GNU's input buffer keeps bytes queued behind
         // `rl_abort`).
@@ -3674,7 +3674,7 @@ impl Reedline {
                 })
             }
             // Anything else GNU would read as a literal input byte has
-            // no reedline form; the event is ignored, as a key with no
+            // no ruline form; the event is ignored, as a key with no
             // dispatch case is in `_rl_nsearch_dispatch`.
             _ => Ok(EventStatus::Inapplicable),
         }
@@ -5075,7 +5075,7 @@ impl Reedline {
             // GNU's point placement (search.c:635-644): anchored lands
             // on `_rl_history_search_len`; substring lands on the match
             // offset `newcol` (GNU also sets `rl_mark` to the line end,
-            // which reedline has no analog for).
+            // which ruline has no analog for).
             let point = if anchored {
                 self.history_line_search
                     .as_ref()
@@ -5240,7 +5240,7 @@ impl Reedline {
     /// When using the up/down traversal or fish/zsh style prefix search update the main line buffer accordingly.
     /// Not used for the separate modal reverse search!
     fn update_buffer_from_history(&mut self) {
-        // Track the history position the buffer now shows — reedline's
+        // Track the history position the buffer now shows — ruline's
         // `where_history()` for `OperateAndGetNext`/`YankLastArg`.
         // `None` means the live line (walked past the newest entry).
         self.history_recall_pos = self.history_cursor.id_at_cursor();
@@ -6266,7 +6266,7 @@ impl Reedline {
         let mut buffer = self.editor.get_buffer().to_string();
         // Let an installed paste interceptor replace the line at submit (e.g.
         // expand paste-reference placeholders — the compact form is only for
-        // composing). Done before the repaint below so reedline itself paints
+        // composing). Done before the repaint below so ruline itself paints
         // the expanded (possibly multi-line) buffer with correct
         // wrapping/continuation; the replacement is also what `Signal::Success`
         // returns and what history records. A host may leave non-text
@@ -7101,7 +7101,7 @@ mod tests {
         assert_eq!(rl.editor.insertion_point(), 2);
 
         // The skip-over is a plain cursor move (`MoveRight`), and cursor
-        // moves never open their own undo boundary in reedline — they merge
+        // moves never open their own undo boundary in ruline — they merge
         // into whatever edit precedes them (verified directly against plain
         // `InsertChar` + `MoveLeft` with no auto-pairing involved). So one
         // `Undo` here reverts the *pair insertion* too, landing back at the
