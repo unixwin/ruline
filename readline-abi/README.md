@@ -182,25 +182,58 @@ Unimplemented GNU entry points are intentionally absent from both the headers
 and the library; the audit rejects any exported `rl_*`/`history_*` symbol that
 is not declared.  There are no silent stubs.
 
+## Live bridge: plugins against a running ruline editor
+
+`readline::live` (a Rust API, not part of the C ABI) connects this ABI to a
+live `ruline::Reedline`, so a plugin's bindings, bound functions and
+completion hooks act on the line the user is typing.  `readline()` is built
+from it, and an embedding host (niubash, niubash#775) installs the same
+pieces on its own editor:
+
+```rust
+use readline::live::{self, AbiCommandHandler, AbiEditMode};
+
+let mut editor = ruline::Reedline::create()
+    // Keys the application rebound in the ABI keymaps run its functions;
+    // every key still at GNU's default stays with the host's own mode.
+    .with_edit_mode(Box::new(AbiEditMode::new(host_edit_mode)))
+    // Runs those functions synchronously against the live line
+    // (`rl_line_buffer`/`rl_point`/`rl_mark` in, edits/`rl_done` out); other
+    // payloads go to the host's own synchronous commands.
+    .with_host_command_handler(Box::new(
+        AbiCommandHandler::new().with_fallback(host_bind_x_handler),
+    ));
+// Before each read: `rl_startup_hook`/`rl_pre_input_hook`, seeding the line.
+live::run_line_start_hooks(&mut editor);
+```
+
+The engine side is ruline's `HostCommandHandler` seam: an
+`ExecuteHostCommand` payload a handler accepts runs inside `read_line` and
+keeps the prompt live, instead of suspending it.  How each GNU symbol a
+plugin uses behaves against the live editor, and what is still missing, is
+audited in [`abi/live-bridge.md`](abi/live-bridge.md); the in-process plugin
+harness is `tests/live_bridge.rs`.
+
 ## Known limits / remaining work
 
-- `readline()` runs a fresh ruline `Reedline` per call and does not yet share
-  the ABI history store with the editor.
-- Live key dispatch is not routed yet: binding a key does not change niu's
-  editor (tracked by niubash#775). Completion is a standalone API for the same
-  reason.
+- `readline()` recalls `add_history` entries from a snapshot taken when the
+  call starts; accepting a line does not add it (as in GNU, the application
+  calls `add_history`), and the ABI history store does not persist on its
+  own.
+- `readline()` reads keys through ruline, so `rl_getc_function`,
+  `rl_input_available_hook`, `rl_prep_term_function`/`rl_deprep_term_function`
+  and a replaced `rl_redisplay_function` only take effect in the callback
+  input loop (`rl_callback_read_char`).  `rl_event_hook` is polled by
+  `readline()` too.
+- The ABI kill ring and undo list are separate from ruline's: a plugin's
+  `rl_yank`/`rl_do_undo` see what ABI commands recorded, not keys ruline ran
+  natively.  See [`abi/live-bridge.md`](abi/live-bridge.md) for the rest of
+  the live-editor gaps.
 - Direct callers of `rl_menu_complete` must set `rl_last_func` the way the
-  readline dispatcher does, otherwise each call starts a new menu cycle.
-- `rl_event_hook`, `rl_input_available_hook`, `rl_getc_function`,
-  `rl_prep_term_function` and `rl_deprep_term_function` are live in the
-  callback input loop, but `readline()` still reads through Reedline rather
-  than that loop.
-- `rl_push_macro_input`, the keyboard-macro recording commands,
-  `rl_get_termcap`, `rl_change_environment`, and `rl_explicit_arg` are not
-  implemented yet. The rest of the signal set (SIGTERM/SIGHUP/SIGQUIT/
-  SIGALRM/SIGTSTP/SIGTTIN/SIGTTOU), kill ring, undo, and history expansion/
-  search remain future slices.
-- The history store is an in-process vector; it does not use
-  `FileBackedHistory` or persist automatically.
+  readline dispatcher does, otherwise each call starts a new menu cycle (the
+  live bridge records it for the keys it routes and for the keys ruline runs
+  at their default bindings).
+- The rest of the signal set (SIGTERM/SIGHUP/SIGQUIT/SIGALRM/SIGTSTP/
+  SIGTTIN/SIGTTOU) is not installed yet; see `src/terminal.rs`.
 - Only `libreadline.so.8` packaging exists; a separate `libhistory.so.8`
   split is still to do.

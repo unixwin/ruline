@@ -59,7 +59,11 @@ The readline ABI is being built in slices (tracker
 - [x] completion API, hooks, filename/username completion
 - [ ] core editing command bodies, callbacks, signals, terminal prep
 - [ ] complete history API and input-loop hook invocation
-- [ ] live niu integration — [unixwin/niubash#775](https://github.com/unixwin/niubash/issues/775)
+- [x] live-editor bridge, ruline side: ABI-rebound keys, bound functions and
+  completion hooks drive a running `Reedline` (`readline::live`, the engine's
+  `HostCommandHandler`); audited in
+  [`readline-abi/abi/live-bridge.md`](./readline-abi/abi/live-bridge.md)
+- [ ] live niu integration (installing the bridge in niubash) — [unixwin/niubash#775](https://github.com/unixwin/niubash/issues/775)
 - [ ] plugin acceptance (`enable -f`, ble.sh, fzf, bash-completion) — [#7](https://github.com/unixwin/ruline/issues/7)
 - [ ] default-keymap parity burn-down — [#5](https://github.com/unixwin/ruline/issues/5)
 

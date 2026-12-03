@@ -171,6 +171,13 @@ impl LineBuffer {
         self.mark = None;
     }
 
+    /// Place the mark at a byte offset, or forget it with `None` — the
+    /// assignment a bound function makes to GNU `rl_mark`. The caller keeps
+    /// the offset inside the buffer and on a character boundary.
+    pub(crate) fn set_mark_position(&mut self, mark: Option<usize>) {
+        self.mark = mark;
+    }
+
     /// `rl_exchange_point_and_mark` (text.c:1885): swap point and
     /// mark. Returns false — GNU's `rl_mark < 0` ding — when no mark
     /// is set or the stored mark has drifted out of the buffer.
