@@ -4,6 +4,10 @@
 //! `include/readline/*.h`.  Unimplemented GNU entry points are absent rather
 //! than stubbed, so an audit can distinguish "not implemented yet" from
 //! "implemented but silently doing nothing".
+//!
+//! [`live`] is the Rust-side bridge that runs this ABI against a live ruline
+//! editor: `readline()` is built on it, and a host embedding ruline installs
+//! the same pieces so in-process plugins drive the editor the user types in.
 
 #![allow(non_snake_case)]
 #![allow(non_upper_case_globals)]
@@ -20,6 +24,7 @@ mod interactive;
 mod keymap;
 mod keymap_defaults;
 mod line;
+pub mod live;
 mod macros;
 mod misc_text;
 mod state;

@@ -1688,8 +1688,10 @@ fn display_matches(matches: *mut *mut c_char) {
         write_stdout(b"\n");
         print_filename(printable, full, 0);
         write_stdout(b"\n");
+        // GNU redraws with `rl_forced_update_display`, whose
+        // `rl_on_new_line` puts the prompt under the listing.
         // SAFETY: line rendering only touches exported state; uses the hook.
-        redisplay_with_hook();
+        unsafe { line::rl_forced_update_display() };
         return;
     }
 
@@ -1724,7 +1726,8 @@ fn display_matches(matches: *mut *mut c_char) {
         write_stdout(format!("Display all {len} possibilities? (y or n)").as_bytes());
         if !get_y_or_n() {
             write_stdout(b"\n");
-            redisplay_with_hook();
+            // SAFETY: as below.
+            unsafe { line::rl_forced_update_display() };
             return;
         }
     }
@@ -1733,7 +1736,10 @@ fn display_matches(matches: *mut *mut c_char) {
         // SAFETY: the public function validates the array and length.
         unsafe { rl_display_match_list(matches, len, max) };
     }
-    redisplay_with_hook();
+    // GNU ends the listing with `rl_forced_update_display` (complete.c
+    // `display_matches`), so the prompt is redrawn below it.
+    // SAFETY: line rendering only touches exported state; uses the hook.
+    unsafe { line::rl_forced_update_display() };
 }
 
 // --- Completion entry points ---------------------------------------------

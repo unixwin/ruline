@@ -17,6 +17,7 @@ use {
             FileBackedHistory, History, HistoryCursor, HistoryItem, HistoryItemId,
             HistoryNavigationQuery, HistorySessionId, SearchDirection, SearchFilter, SearchQuery,
         },
+        host_command::{HostCommandHandler, HostCommandStatus, HostInvocation, HostLine},
         painting::{
             escape_control, escape_control_keep_sgr, Painter, PainterSuspendedState, PromptLines,
             RenderSnapshot, W,
@@ -524,6 +525,11 @@ pub struct Reedline {
     // Callback function that is called periodically while waiting for input.
     // Useful for processing external events (e.g., GUI updates) during idle time.
     idle_callback: Option<Box<dyn FnMut() + Send>>,
+
+    // Runs `ExecuteHostCommand` payloads synchronously against the live line
+    // (GNU readline's bound-function dispatch, bash `bind -x`). `None` keeps
+    // every host command on the suspending `Signal::HostCommand` path.
+    host_command_handler: Option<Box<dyn HostCommandHandler>>,
 }
 
 /// A numeric argument mid-accumulation — GNU `misc.c` `rl_numeric_arg`,
@@ -1203,6 +1209,7 @@ impl Reedline {
             keyseq_deadline: None,
             external_printer: None,
             idle_callback: None,
+            host_command_handler: None,
         }
     }
 
@@ -3175,7 +3182,12 @@ impl Reedline {
         // (negative self-insert deleting backward, misc.c consumers
         // reading `rl_explicit_arg`) are not expressed yet — the signed
         // `count` and `explicit` ride along for them.
-        if let ReedlineEvent::WithArg { count, event, .. } = event {
+        if let ReedlineEvent::WithArg {
+            count,
+            explicit,
+            event,
+        } = event
+        {
             if let ReedlineEvent::FetchHistory { .. } = *event {
                 // `rl_fetch_history` (misc.c:722) reads `rl_explicit_arg`
                 // as a history command number, not a repeat count — the
@@ -3183,6 +3195,19 @@ impl Reedline {
                 // rather than multiplying.
                 return self.fetch_history(Some(count));
             }
+            // A host-run function receives the argument once, as its
+            // count: GNU hands a bound function `rl_numeric_arg *
+            // rl_arg_sign` instead of repeating it (readline.c
+            // `_rl_dispatch_subseq`). Without a handler the command
+            // suspends on its first repetition, as before.
+            let event = match *event {
+                ReedlineEvent::ExecuteHostCommand(command)
+                    if self.host_command_handler.is_some() =>
+                {
+                    return self.run_host_command(prompt, command, count, explicit);
+                }
+                event => Box::new(event),
+            };
             if count == 0 {
                 // An explicit `M-0` dispatches with count 0.
                 return Ok(EventStatus::Handled);
@@ -3339,9 +3364,16 @@ impl Reedline {
                 Ok(EventStatus::Handled)
             }
             ReedlineEvent::ExecuteHostCommand(host_command) => {
-                self.last_render_snapshot = None;
-                self.suspended_state = Some(self.painter.state_before_suspension());
-                Ok(EventStatus::Exits(Signal::HostCommand(host_command)))
+                if self.host_command_handler.is_none() {
+                    return Ok(self.suspend_for_host_command(host_command));
+                }
+                // A key bound to a function ends the search keeping the
+                // found line, then runs in the regular keymap (isearch.c
+                // `_rl_isearch_dispatch` pushes the key back with
+                // `rl_execute_next` and terminates the search).
+                self.finalize_history_search();
+                self.input_mode = InputMode::Regular;
+                self.run_host_command(prompt, host_command, 1, false)
             }
             ReedlineEvent::Edit(commands) => {
                 self.run_history_commands(&commands)?;
@@ -3619,10 +3651,11 @@ impl Reedline {
                     Ok(EventStatus::Handled)
                 }
             }
+            // The search string is still being collected: a host command
+            // keeps suspending here, with or without a handler, since the
+            // line it would run against is the half-typed search string.
             ReedlineEvent::ExecuteHostCommand(host_command) => {
-                self.last_render_snapshot = None;
-                self.suspended_state = Some(self.painter.state_before_suspension());
-                Ok(EventStatus::Exits(Signal::HostCommand(host_command)))
+                Ok(self.suspend_for_host_command(host_command))
             }
             ReedlineEvent::Resize(width, height) => {
                 self.last_render_snapshot = None;
@@ -4138,9 +4171,7 @@ impl Reedline {
                 }
             }
             ReedlineEvent::ExecuteHostCommand(host_command) => {
-                self.last_render_snapshot = None;
-                self.suspended_state = Some(self.painter.state_before_suspension());
-                Ok(EventStatus::Exits(Signal::HostCommand(host_command)))
+                self.run_host_command(prompt, host_command, 1, false)
             }
             ReedlineEvent::Edit(commands) => {
                 // Intercept a lone `PasteSystem` when a paste interceptor
@@ -4398,6 +4429,123 @@ impl Reedline {
             | ReedlineEvent::Suspend
             | ReedlineEvent::PrintLastKbdMacro
             | ReedlineEvent::WithArg { .. } => Ok(EventStatus::Inapplicable),
+        }
+    }
+
+    /// Suspend `read_line` so the host runs `command` with the terminal
+    /// handed back — the `ExecuteHostCommand` exit when no handler runs it.
+    fn suspend_for_host_command(&mut self, command: String) -> EventStatus {
+        self.last_render_snapshot = None;
+        self.suspended_state = Some(self.painter.state_before_suspension());
+        EventStatus::Exits(Signal::HostCommand(command))
+    }
+
+    /// Run `command` through the installed [`HostCommandHandler`] — GNU's
+    /// bound-function dispatch: the handler edits the line in place, the
+    /// engine applies the result and then keeps editing, accepts the line,
+    /// or ends input. Without a handler, or when it declines, the command
+    /// suspends `read_line` as it always has.
+    fn run_host_command(
+        &mut self,
+        prompt: &dyn Prompt,
+        command: String,
+        count: i32,
+        explicit_count: bool,
+    ) -> io::Result<EventStatus> {
+        if self.host_command_handler.is_none() {
+            return Ok(self.suspend_for_host_command(command));
+        }
+        let before = HostLine {
+            buffer: self.editor.get_buffer().to_string(),
+            insertion_point: self.editor.insertion_point(),
+            mark: self.editor.line_buffer().mark(),
+            on_new_line: false,
+            replay: Vec::new(),
+        };
+        // Where the prompt sits before the command can print: the capture
+        // `open_editor` takes before it hands the tty to the editor.
+        let suspended_state = self.painter.state_before_suspension();
+        let mut line = before.clone();
+        let invocation = HostInvocation {
+            command: &command,
+            count,
+            explicit_count,
+        };
+        let status = match self.host_command_handler.as_mut() {
+            Some(handler) => handler.run(&invocation, &mut line),
+            None => HostCommandStatus::Declined,
+        };
+        if status == HostCommandStatus::Declined {
+            return Ok(self.suspend_for_host_command(command));
+        }
+
+        self.apply_host_line(&before, &line);
+        if line.on_new_line {
+            // GNU `rl_on_new_line`: the command printed below the prompt.
+            // Re-anchor the way `open_editor` does once the external editor
+            // returns: a cursor still inside the prompt's rows keeps the
+            // prompt there, one below them starts a fresh prompt under the
+            // output instead of painting over it. A failed query leaves the
+            // invalidated anchor to the next paint's own check.
+            self.last_render_snapshot = None;
+            self.painter.invalidate_prompt_start_row();
+            let _ = self
+                .painter
+                .initialize_prompt_position(Some(&suspended_state));
+        }
+        if !line.replay.is_empty() {
+            // `rl_execute_next`/`rl_stuff_char`: the keys are input, read
+            // ahead of the terminal like a replayed macro.
+            self.enqueue_replayed_keys(line.replay, self.replay_depth + 1);
+        }
+        match status {
+            HostCommandStatus::Accept => self.submit_buffer(prompt),
+            HostCommandStatus::EndOfFile => {
+                // GNU returns NULL for an EOF whatever the line held
+                // (readline.c `readline_internal_teardown`), so the line is
+                // dropped rather than left for the next `read_line`.
+                self.deactivate_menus();
+                self.run_edit_commands(&[EditCommand::Clear]);
+                self.editor.reset_undo_stack();
+                Ok(EventStatus::Exits(Signal::CtrlD))
+            }
+            HostCommandStatus::Continue | HostCommandStatus::Declined => Ok(EventStatus::Handled),
+        }
+    }
+
+    /// Apply the line a host command left behind. A changed text is one
+    /// undoable edit that also ends any history walk and closes the menus
+    /// (both were about the old line); a moved point or mark alone is not an
+    /// edit. Offsets are clamped into the text and onto character
+    /// boundaries, since a bound function sets them as raw byte offsets.
+    fn apply_host_line(&mut self, before: &HostLine, line: &HostLine) {
+        let point = crate::host_command::floor_char_boundary(&line.buffer, line.insertion_point);
+        let mark = line
+            .mark
+            .map(|mark| crate::host_command::floor_char_boundary(&line.buffer, mark));
+        if line.buffer != before.buffer {
+            let mut line_buffer = LineBuffer::new();
+            line_buffer.set_buffer(line.buffer.clone());
+            line_buffer.set_insertion_point(point);
+            line_buffer.set_mark_position(mark);
+            self.editor
+                .set_line_buffer(line_buffer, UndoBehavior::CreateUndoPoint);
+            self.editor.commit_cursor();
+            self.deactivate_menus();
+            if self.input_mode == InputMode::HistoryTraversal {
+                self.input_mode = InputMode::Regular;
+            }
+            return;
+        }
+        if point != before.insertion_point {
+            self.editor.edit_buffer(
+                |buf| buf.set_insertion_point(point),
+                UndoBehavior::MoveCursor,
+            );
+            self.editor.commit_cursor();
+        }
+        if mark != before.mark {
+            self.editor.line_buffer_mut().set_mark_position(mark);
         }
     }
 
@@ -6223,6 +6371,42 @@ impl Reedline {
         self
     }
 
+    /// Run [`ReedlineEvent::ExecuteHostCommand`] payloads synchronously
+    /// against the live line instead of suspending `read_line`.
+    ///
+    /// This is GNU readline's bound-function dispatch (and bash's
+    /// `bind -x`): the handler reads and edits the line, the engine applies
+    /// the edit as one undoable change and repaints, and the prompt stays
+    /// live. A payload the handler [declines](HostCommandStatus::Declined)
+    /// still suspends `read_line` with [`Signal::HostCommand`]. See
+    /// [`HostCommandHandler`].
+    ///
+    /// # Example
+    /// ```
+    /// use ruline::{
+    ///     HostCommandHandler, HostCommandStatus, HostInvocation, HostLine, Reedline,
+    /// };
+    ///
+    /// /// Upper-cases the line, like a `bind -x` that rewrites `READLINE_LINE`.
+    /// struct Shout;
+    ///
+    /// impl HostCommandHandler for Shout {
+    ///     fn run(&mut self, invocation: &HostInvocation<'_>, line: &mut HostLine) -> HostCommandStatus {
+    ///         if invocation.command != "shout" {
+    ///             return HostCommandStatus::Declined;
+    ///         }
+    ///         line.buffer = line.buffer.to_uppercase();
+    ///         HostCommandStatus::Continue
+    ///     }
+    /// }
+    ///
+    /// let editor = Reedline::create().with_host_command_handler(Box::new(Shout));
+    /// ```
+    pub fn with_host_command_handler(mut self, handler: Box<dyn HostCommandHandler>) -> Self {
+        self.host_command_handler = Some(handler);
+        self
+    }
+
     /// Offer an open menu first refusal on a keypress that would otherwise
     /// submit, and report whether it took it.
     fn menu_took_the_key(&mut self, prompt: &dyn Prompt) -> io::Result<bool> {
@@ -7769,6 +7953,188 @@ mod tests {
         drive(&mut rl, &[]);
         assert_eq!(rl.editor.get_buffer(), "abcX");
         assert_eq!(rl.editor.insertion_point(), 4);
+    }
+
+    /// A [`HostCommandHandler`] built from a closure.
+    struct ClosureHandler<F>(F);
+
+    impl<F> HostCommandHandler for ClosureHandler<F>
+    where
+        F: FnMut(&HostInvocation<'_>, &mut HostLine) -> HostCommandStatus + Send,
+    {
+        fn run(
+            &mut self,
+            invocation: &HostInvocation<'_>,
+            line: &mut HostLine,
+        ) -> HostCommandStatus {
+            (self.0)(invocation, line)
+        }
+    }
+
+    /// An emacs engine with `C-g` bound to the host command `payload` and
+    /// `handler` installed.
+    fn host_engine<F>(payload: &str, handler: F) -> Reedline
+    where
+        F: FnMut(&HostInvocation<'_>, &mut HostLine) -> HostCommandStatus + Send + 'static,
+    {
+        seam_engine(emacs_with(
+            KeyModifiers::CONTROL,
+            KeyCode::Char('g'),
+            ReedlineEvent::ExecuteHostCommand(payload.into()),
+        ))
+        .with_host_command_handler(Box::new(ClosureHandler(handler)))
+    }
+
+    fn drive_for_signal(rl: &mut Reedline, keys: &[KeyEvent]) -> Option<Signal> {
+        let prompt = DefaultPrompt::default();
+        let events = keys.iter().copied().map(Event::Key).collect();
+        match rl.process_input_batch(&prompt, events).expect("batch ok") {
+            ControlFlow::Break(signal) => Some(signal),
+            ControlFlow::Continue(()) => None,
+        }
+    }
+
+    /// GNU's bound-function shape: the handler sees the live line, edits it
+    /// in place, and the editor keeps going — no suspension, the edit is one
+    /// undo step, and the point lands where the handler put it.
+    #[test]
+    fn host_command_handler_edits_the_line_in_place() {
+        let mut rl = host_engine("upcase", |invocation, line| {
+            assert_eq!(invocation.command, "upcase");
+            assert_eq!((invocation.count, invocation.explicit_count), (1, false));
+            assert_eq!(line.buffer, "abc def");
+            assert_eq!(line.insertion_point, 7);
+            line.buffer = line.buffer.to_uppercase();
+            line.insertion_point = 3;
+            HostCommandStatus::Continue
+        });
+        drive(&mut rl, &text_keys("abc def"));
+
+        assert_eq!(drive_for_signal(&mut rl, &[ctrl('g')]), None);
+        assert!(
+            rl.suspended_state.is_none(),
+            "a handled command never suspends"
+        );
+        assert_eq!(rl.editor.get_buffer(), "ABC DEF");
+        assert_eq!(rl.editor.insertion_point(), 3);
+
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(
+            rl.editor.get_buffer(),
+            "abc def",
+            "one undo step reverts the command"
+        );
+    }
+
+    /// A payload the handler declines keeps the old suspending exit, and the
+    /// handler's scratch edits are discarded.
+    #[test]
+    fn host_command_handler_declines_unknown_payloads() {
+        let mut rl = host_engine("not-mine", |_, line| {
+            line.buffer.push_str(" discarded");
+            HostCommandStatus::Declined
+        });
+        drive(&mut rl, &text_keys("ls"));
+
+        assert_eq!(
+            drive_for_signal(&mut rl, &[ctrl('g')]),
+            Some(Signal::HostCommand("not-mine".into()))
+        );
+        assert!(rl.suspended_state.is_some());
+        assert_eq!(rl.editor.get_buffer(), "ls");
+    }
+
+    /// `rl_done`: an accepting command submits the line through the same
+    /// exit `Enter` takes, history included.
+    #[test]
+    fn host_command_accept_submits_the_line() {
+        let mut rl = host_engine("accept", |_, line| {
+            line.buffer.push_str(" -l");
+            HostCommandStatus::Accept
+        });
+        drive(&mut rl, &text_keys("ls"));
+
+        assert_eq!(
+            drive_for_signal(&mut rl, &[ctrl('g')]),
+            Some(Signal::Success("ls -l".into()))
+        );
+        assert_eq!(rl.editor.get_buffer(), "", "the submitted line is cleared");
+        assert_eq!(
+            rl.history
+                .search(SearchQuery::everything(SearchDirection::Forward, None))
+                .unwrap()
+                .iter()
+                .map(|item| item.command_line.clone())
+                .collect::<Vec<_>>(),
+            vec!["ls -l".to_string()]
+        );
+    }
+
+    /// `rl_eof_found`: end of input exits with `CtrlD` and drops the line,
+    /// as GNU returns NULL for an EOF whatever the buffer held.
+    #[test]
+    fn host_command_end_of_file_drops_the_line() {
+        let mut rl = host_engine("eof", |_, _| HostCommandStatus::EndOfFile);
+        drive(&mut rl, &text_keys("partial"));
+
+        assert_eq!(drive_for_signal(&mut rl, &[ctrl('g')]), Some(Signal::CtrlD));
+        assert_eq!(rl.editor.get_buffer(), "");
+    }
+
+    /// GNU passes the numeric argument to the bound function once, as its
+    /// `count` — the host command is not repeated.
+    #[test]
+    fn host_command_receives_the_numeric_argument_once() {
+        let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = Arc::clone(&calls);
+        let mut rl = host_engine("count", move |invocation, _| {
+            seen.lock()
+                .unwrap()
+                .push((invocation.count, invocation.explicit_count));
+            HostCommandStatus::Continue
+        });
+
+        drive(&mut rl, &[alt('3'), ctrl('g')]);
+        assert_eq!(*calls.lock().unwrap(), vec![(3, true)]);
+    }
+
+    /// The mark round-trips: the handler sees `rl_mark` and the one it sets
+    /// becomes the editor's mark, clamped onto a character boundary.
+    #[test]
+    fn host_command_moves_point_and_mark_without_an_edit() {
+        let mut rl = host_engine("mark", |_, line| {
+            assert_eq!(line.mark, None);
+            line.mark = Some(2);
+            // Inside the two-byte `é` (bytes 3..5): clamped back to its start.
+            line.insertion_point = 4;
+            HostCommandStatus::Continue
+        });
+        drive(&mut rl, &text_keys("abcé"));
+
+        drive(&mut rl, &[ctrl('g')]);
+        assert_eq!(rl.editor.get_buffer(), "abcé");
+        assert_eq!(rl.editor.insertion_point(), 3);
+        assert_eq!(rl.editor.line_buffer().mark(), Some(2));
+    }
+
+    /// `rl_execute_next`/`rl_stuff_char`: replayed keys are queued as input
+    /// ahead of the terminal, to dispatch through the keymap.
+    #[test]
+    fn host_command_replay_keys_queue_as_input() {
+        let mut rl = host_engine("stuff", |_, line| {
+            line.replay.push(crate::KeyCombination {
+                modifier: KeyModifiers::NONE,
+                key_code: KeyCode::Char('x'),
+            });
+            HostCommandStatus::Continue
+        });
+
+        drive(&mut rl, &[ctrl('g')]);
+        assert_eq!(rl.pending_input.len(), 1);
+    }
+
+    fn text_keys(text: &str) -> Vec<KeyEvent> {
+        text.chars().map(ch).collect()
     }
 
     /// Recording captures keystrokes, not commands: a bound key like

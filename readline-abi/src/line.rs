@@ -325,13 +325,26 @@ pub unsafe extern "C" fn rl_crlf() -> c_int {
     0
 }
 
+/// Tell the redisplay that the cursor sits on a fresh line, usually after the
+/// caller printed below the prompt.  Under a live ruline editor this makes
+/// the editor draw a new prompt there instead of over the output.
 #[no_mangle]
 pub unsafe extern "C" fn rl_on_new_line() -> c_int {
+    if crate::live::is_active() {
+        crate::live::note_on_new_line();
+    }
     0
 }
 
+/// The default `rl_redisplay_function`: paint the prompt and line.  Under a
+/// live ruline editor the editor owns the screen and repaints once the
+/// running command returns, so this only records the request.
 #[no_mangle]
 pub unsafe extern "C" fn rl_redisplay() {
+    if crate::live::is_active() {
+        crate::live::note_redisplay();
+        return;
+    }
     let prompt_ptr = state::display_prompt();
     let prompt = if prompt_ptr.is_null() {
         c_bytes(state::prompt())

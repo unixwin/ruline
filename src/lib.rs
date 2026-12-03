@@ -293,6 +293,9 @@ mod external_printer;
 pub use engine::{MouseClickMode, Reedline};
 pub use external_printer::{ExternalOutput, ExternalPrinter};
 
+mod host_command;
+pub use host_command::{HostCommandHandler, HostCommandStatus, HostInvocation, HostLine};
+
 #[cfg(feature = "system_clipboard")]
 mod paste_interceptor;
 #[cfg(feature = "system_clipboard")]
@@ -325,7 +328,7 @@ mod edit_mode;
 pub use edit_mode::{
     default_emacs_keybindings, default_vi_insert_keybindings, default_vi_normal_keybindings,
     default_vi_visual_keybindings, CursorConfig, EditMode, Emacs, KeyCombination, Keybindings,
-    SequenceResolution, SequenceResolver, Vi,
+    SequenceResolution, SequenceResolver, Vi, ViCommandOutcome,
 };
 pub use edit_mode::{
     default_helix_insert_keybindings, default_helix_normal_keybindings,
