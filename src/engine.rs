@@ -14839,3 +14839,261 @@ mod a6_probe_vi_eol {
         assert_eq!(rl.editor.get_buffer(), "aX");
     }
 }
+
+// Focused end-to-end editing flows through the engine's key/event seam.
+#[cfg(test)]
+mod core_editing_flows {
+    use super::*;
+    use crate::DefaultPrompt;
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+
+    fn engine() -> Reedline {
+        let mut rl = Reedline::create();
+        rl.painter.force_prompt_anchored_for_test(0);
+        rl
+    }
+
+    fn drive(rl: &mut Reedline, keys: &[KeyEvent]) {
+        let prompt = DefaultPrompt::default();
+        let events = keys.iter().copied().map(Event::Key).collect();
+        let _ = rl.process_input_batch(&prompt, events).expect("batch ok");
+    }
+
+    fn ch(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
+    }
+
+    fn ctrl(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
+    }
+
+    fn alt(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT)
+    }
+
+    fn named(code: KeyCode) -> KeyEvent {
+        KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    fn type_str(rl: &mut Reedline, text: &str) {
+        for c in text.chars() {
+            drive(rl, &[ch(c)]);
+        }
+    }
+
+    #[test]
+    fn ascii_keyboard_editing_round_trip() {
+        let mut rl = engine();
+        type_str(&mut rl, "hello world");
+
+        drive(&mut rl, &[ctrl('a')]);
+        assert_eq!(rl.editor.insertion_point(), 0);
+        drive(&mut rl, &[ctrl('f'); 6]);
+        assert_eq!(rl.editor.insertion_point(), 6);
+
+        drive(&mut rl, &[named(KeyCode::Delete)]);
+        assert_eq!(rl.editor.get_buffer(), "hello orld");
+        drive(&mut rl, &[ctrl('e'), named(KeyCode::Backspace)]);
+        assert_eq!(rl.editor.get_buffer(), "hello orl");
+        type_str(&mut rl, "!");
+
+        assert_eq!(rl.editor.get_buffer(), "hello orl!");
+        assert_eq!(rl.editor.insertion_point(), rl.editor.get_buffer().len());
+    }
+
+    #[test]
+    fn editing_keys_at_populated_buffer_boundaries_are_noops() {
+        let mut rl = engine();
+        type_str(&mut rl, "ab");
+
+        drive(&mut rl, &[ctrl('a'), named(KeyCode::Backspace)]);
+        assert_eq!(rl.editor.get_buffer(), "ab");
+        assert_eq!(rl.editor.insertion_point(), 0);
+
+        drive(&mut rl, &[ctrl('e'), named(KeyCode::Delete)]);
+        assert_eq!(rl.editor.get_buffer(), "ab");
+        assert_eq!(rl.editor.insertion_point(), 2);
+    }
+
+    #[test]
+    fn empty_buffer_motion_and_deletion_keys_are_noops() {
+        let mut rl = engine();
+        drive(
+            &mut rl,
+            &[
+                ctrl('a'),
+                ctrl('e'),
+                ctrl('b'),
+                ctrl('f'),
+                named(KeyCode::Backspace),
+                named(KeyCode::Delete),
+                ctrl('w'),
+                alt('d'),
+                alt('b'),
+                alt('f'),
+            ],
+        );
+
+        assert_eq!(rl.editor.get_buffer(), "");
+        assert_eq!(rl.editor.insertion_point(), 0);
+    }
+
+    #[test]
+    fn combining_grapheme_keyboard_flow_moves_and_deletes_as_one_cluster() {
+        let mut rl = engine();
+        type_str(&mut rl, "e\u{301}x");
+        assert_eq!(rl.editor.get_buffer().len(), 4);
+
+        drive(&mut rl, &[ctrl('b')]);
+        assert_eq!(rl.editor.insertion_point(), 3);
+        drive(&mut rl, &[ctrl('b')]);
+        assert_eq!(rl.editor.insertion_point(), 0);
+        drive(&mut rl, &[ctrl('f')]);
+        assert_eq!(rl.editor.insertion_point(), 3);
+
+        drive(&mut rl, &[named(KeyCode::Delete)]);
+        assert_eq!(rl.editor.get_buffer(), "e\u{301}");
+        assert_eq!(rl.editor.insertion_point(), 3);
+        drive(&mut rl, &[named(KeyCode::Backspace)]);
+        assert_eq!(rl.editor.get_buffer(), "");
+        assert_eq!(rl.editor.insertion_point(), 0);
+    }
+
+    #[test]
+    fn zwj_family_keyboard_flow_moves_and_deletes_as_one_cluster() {
+        let family = "👨‍👩‍👧‍👦";
+        let mut rl = engine();
+        type_str(&mut rl, family);
+        type_str(&mut rl, "x");
+        let total_len = rl.editor.get_buffer().len();
+        assert_eq!(total_len, family.len() + 1);
+
+        drive(&mut rl, &[ctrl('b')]);
+        assert_eq!(rl.editor.insertion_point(), family.len());
+        drive(&mut rl, &[ctrl('b')]);
+        assert_eq!(rl.editor.insertion_point(), 0);
+        drive(&mut rl, &[ctrl('f')]);
+        assert_eq!(rl.editor.insertion_point(), family.len());
+
+        drive(&mut rl, &[named(KeyCode::Delete)]);
+        assert_eq!(rl.editor.get_buffer(), family);
+        drive(&mut rl, &[named(KeyCode::Backspace)]);
+        assert_eq!(rl.editor.get_buffer(), "");
+        assert_eq!(rl.editor.insertion_point(), 0);
+    }
+
+    #[test]
+    fn unicode_word_motion_and_backward_kill_flow() {
+        let mut rl = engine();
+        let input = "alpha βγ delta";
+        type_str(&mut rl, input);
+
+        drive(&mut rl, &[ctrl('a')]);
+        assert_eq!(rl.editor.insertion_point(), 0);
+        drive(&mut rl, &[alt('f')]);
+        assert_eq!(rl.editor.insertion_point(), 5);
+        drive(&mut rl, &[alt('f')]);
+        assert_eq!(rl.editor.insertion_point(), 10);
+        drive(&mut rl, &[alt('f')]);
+        assert_eq!(rl.editor.insertion_point(), input.len());
+        drive(&mut rl, &[alt('b')]);
+        assert_eq!(rl.editor.insertion_point(), 11);
+
+        drive(&mut rl, &[ctrl('w')]);
+        assert_eq!(rl.editor.get_buffer(), "alpha delta");
+        assert_eq!(rl.editor.insertion_point(), 6);
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), input);
+    }
+
+    #[test]
+    fn forward_word_kills_undo_and_redo_in_order() {
+        let mut rl = engine();
+        let input = "alpha beta gamma";
+        type_str(&mut rl, input);
+
+        drive(&mut rl, &[ctrl('a'), alt('d')]);
+        assert_eq!(rl.editor.get_buffer(), " beta gamma");
+        drive(&mut rl, &[alt('d')]);
+        assert_eq!(rl.editor.get_buffer(), " gamma");
+
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), " beta gamma");
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), input);
+        rl.run_edit_commands(&[EditCommand::Redo]);
+        assert_eq!(rl.editor.get_buffer(), " beta gamma");
+        rl.run_edit_commands(&[EditCommand::Redo]);
+        assert_eq!(rl.editor.get_buffer(), " gamma");
+    }
+
+    #[test]
+    fn typed_insert_run_splits_undo_at_twenty_characters() {
+        let mut rl = engine();
+        type_str(&mut rl, "abcdefghijklmnopqrstu");
+
+        rl.run_edit_commands(&[EditCommand::Undo]);
+        assert_eq!(rl.editor.get_buffer(), "abcdefghijklmnopqrst");
+        rl.run_edit_commands(&[EditCommand::Undo]);
+        assert_eq!(rl.editor.get_buffer(), "");
+        rl.run_edit_commands(&[EditCommand::Redo]);
+        assert_eq!(rl.editor.get_buffer(), "abcdefghijklmnopqrst");
+        rl.run_edit_commands(&[EditCommand::Redo]);
+        assert_eq!(rl.editor.get_buffer(), "abcdefghijklmnopqrstu");
+    }
+
+    #[test]
+    fn midline_unicode_insert_undo_redo_restores_buffer_and_cursor() {
+        let mut rl = engine();
+        rl.run_edit_commands(&[EditCommand::InsertString("a🦀z".into())]);
+        rl.run_edit_commands(&[EditCommand::MoveToPosition {
+            position: 1,
+            select: false,
+        }]);
+        rl.run_edit_commands(&[EditCommand::InsertString("e\u{301}".into())]);
+
+        assert_eq!(rl.editor.get_buffer(), "ae\u{301}🦀z");
+        assert_eq!(rl.editor.insertion_point(), 4);
+        rl.run_edit_commands(&[EditCommand::Undo]);
+        assert_eq!(rl.editor.get_buffer(), "a🦀z");
+        assert_eq!(rl.editor.insertion_point(), 1);
+        rl.run_edit_commands(&[EditCommand::Redo]);
+        assert_eq!(rl.editor.get_buffer(), "ae\u{301}🦀z");
+        assert_eq!(rl.editor.insertion_point(), 4);
+    }
+
+    #[test]
+    fn redo_is_discarded_by_a_new_edit() {
+        let mut rl = engine();
+        rl.run_edit_commands(&[EditCommand::InsertString("abc".into()), EditCommand::Undo]);
+        assert_eq!(rl.editor.get_buffer(), "");
+
+        rl.run_edit_commands(&[EditCommand::InsertChar('x')]);
+        rl.run_edit_commands(&[EditCommand::Redo]);
+
+        assert_eq!(rl.editor.get_buffer(), "x");
+        assert_eq!(rl.editor.insertion_point(), 1);
+    }
+
+    #[test]
+    fn long_line_word_motion_and_grapheme_deletion_stay_valid() {
+        let mut rl = engine();
+        let input = format!("{}🦀{}", "a".repeat(1500), "z".repeat(1500));
+        rl.run_edit_commands(&[EditCommand::InsertString(input)]);
+        rl.run_edit_commands(&[
+            EditCommand::MoveToStart { select: false },
+            EditCommand::MoveWordRight { select: false },
+        ]);
+        assert_eq!(rl.editor.insertion_point(), 1500);
+
+        rl.run_edit_commands(&[
+            EditCommand::MoveRight { select: false },
+            EditCommand::Delete,
+            EditCommand::Backspace,
+        ]);
+
+        let expected = format!("{}{}", "a".repeat(1500), "z".repeat(1499));
+        assert_eq!(rl.editor.get_buffer(), expected);
+        assert_eq!(rl.editor.insertion_point(), 1500);
+    }
+}
