@@ -68,3 +68,35 @@ pub trait Hinter: Send {
         false
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::rstest;
+
+    #[rstest]
+    #[case::empty("", true)]
+    #[case::ascii_space(" \t\n", true)]
+    #[case::unicode_space("\u{3000}\u{2007}", true)]
+    #[case::content("x", false)]
+    #[case::mixed(" x", false)]
+    fn is_whitespace_str_covers_empty_ascii_and_unicode(
+        #[case] input: &str,
+        #[case] expected: bool,
+    ) {
+        assert_eq!(is_whitespace_str(input), expected);
+    }
+
+    #[rstest]
+    #[case::empty("", "")]
+    #[case::only_whitespace("  \t", "  \t")]
+    #[case::leading_whitespace_is_part_of_first_token("  hello world", "  hello")]
+    #[case::no_leading_whitespace("hello world", "hello")]
+    #[case::unicode_token("éclair test", "éclair")]
+    fn get_first_token_handles_empty_whitespace_and_unicode(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        assert_eq!(get_first_token(input), expected);
+    }
+}
