@@ -506,16 +506,125 @@ mod tests {
     }
 
     #[test]
-    fn substring_search_with_empty_value_returns_none() -> Result<()> {
+    fn substring_search_with_empty_value_matches_once_navigation_starts() -> Result<()> {
         let (mut hist, _) = create_history();
         hist.save(HistoryItem::from_command_line("substring"))?;
 
-        let cursor = HistoryCursor::new(
+        let mut cursor = HistoryCursor::new(
             HistoryNavigationQuery::SubstringSearch("".to_string()),
             None,
         );
 
         assert_eq!(cursor.string_at_cursor(), None);
+        cursor.back(&*hist)?;
+        assert_eq!(cursor.string_at_cursor(), Some("substring".to_string()));
+        Ok(())
+    }
+
+    #[test]
+    fn empty_commands_are_not_saved_or_navigated() -> Result<()> {
+        let (mut hist, mut cursor) = create_history();
+
+        let saved = hist.save(HistoryItem::from_command_line(""))?;
+        assert_eq!(saved.id, None);
+        assert_eq!(hist.count_all()?, 0);
+
+        cursor.back(&*hist)?;
+        assert_eq!(cursor.string_at_cursor(), None);
+        Ok(())
+    }
+
+    #[test]
+    fn empty_prefix_search_matches_entries_like_any_other_prefix() -> Result<()> {
+        let (mut hist, _) = create_history();
+        add_text_entries(hist.as_mut(), &["one", "two"]);
+
+        let mut cursor =
+            HistoryCursor::new(HistoryNavigationQuery::PrefixSearch("".to_string()), None);
+        cursor.back(&*hist)?;
+        assert_eq!(cursor.string_at_cursor(), Some("two".to_string()));
+        cursor.forward(&*hist)?;
+        assert_eq!(cursor.string_at_cursor(), None);
+        Ok(())
+    }
+
+    #[test]
+    fn unicode_prefix_search_moves_back_and_forward() -> Result<()> {
+        let (mut hist, _) = create_history();
+        add_text_entries(
+            hist.as_mut(),
+            &["検索 alpha", "other", "検索 beta", "漢字 🙂"],
+        );
+
+        let mut cursor = HistoryCursor::new(
+            HistoryNavigationQuery::PrefixSearch("検索".to_string()),
+            None,
+        );
+        cursor.back(&*hist)?;
+        assert_eq!(cursor.string_at_cursor(), Some("検索 beta".to_string()));
+        cursor.back(&*hist)?;
+        assert_eq!(cursor.string_at_cursor(), Some("検索 alpha".to_string()));
+        cursor.forward(&*hist)?;
+        assert_eq!(cursor.string_at_cursor(), Some("検索 beta".to_string()));
+        cursor.forward(&*hist)?;
+        assert_eq!(cursor.string_at_cursor(), None);
+        Ok(())
+    }
+
+    #[test]
+    fn unicode_substring_search_matches_wide_and_combining_text() -> Result<()> {
+        let (mut hist, _) = create_history();
+        add_text_entries(
+            hist.as_mut(),
+            &["plain", "wide 漢字 text", "combining e\u{301}"],
+        );
+
+        let mut wide = HistoryCursor::new(
+            HistoryNavigationQuery::SubstringSearch("漢字".to_string()),
+            None,
+        );
+        wide.back(&*hist)?;
+        assert_eq!(wide.string_at_cursor(), Some("wide 漢字 text".to_string()));
+
+        let mut combining = HistoryCursor::new(
+            HistoryNavigationQuery::SubstringSearch("e\u{301}".to_string()),
+            None,
+        );
+        combining.back(&*hist)?;
+        assert_eq!(
+            combining.string_at_cursor(),
+            Some("combining e\u{301}".to_string())
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn get_navigation_preserves_the_normal_query_line_buffer() {
+        let mut line_buffer = LineBuffer::default();
+        line_buffer.set_buffer("draft é🙂".to_string());
+        let query = HistoryNavigationQuery::Normal(line_buffer);
+        let cursor = HistoryCursor::new(query.clone(), None);
+
+        assert_eq!(cursor.get_navigation(), query);
+    }
+
+    #[test]
+    fn persists_unicode_entries() -> Result<()> {
+        use tempfile::tempdir;
+
+        let tmp = tempdir().unwrap();
+        let histfile = tmp.path().join(".history");
+        let entries = vec!["検索 漢字", "wide 🙂🙂", "combining e\u{301}"];
+
+        {
+            let (mut writing_hist, _) = create_history_at(5, &histfile);
+            add_text_entries(writing_hist.as_mut(), &entries);
+        }
+
+        let (reading_hist, _) = create_history_at(5, &histfile);
+        assert_eq!(entries, get_all_entry_texts(reading_hist.as_ref()));
+
+        tmp.close().unwrap();
         Ok(())
     }
 

@@ -2495,4 +2495,99 @@ mod test {
         assert_eq!(line_buffer.cursor(), Cursor::point(expected_position));
         line_buffer.assert_valid();
     }
+
+    #[rstest]
+    #[case::cursor_before_range("abcdef", 1, 2, 5, "abf", 1)]
+    #[case::cursor_inside_range("abcdef", 3, 2, 5, "abf", 2)]
+    #[case::cursor_after_range("abcdef", 6, 2, 5, "abf", 3)]
+    #[case::reversed_range("abcdef", 6, 5, 2, "abf", 3)]
+    #[case::unicode_range("aé🙂z", 8, 1, 3, "a🙂z", 6)]
+    #[case::empty_buffer("", 0, 0, 0, "", 0)]
+    #[case::empty_range("abcdef", 4, 3, 3, "abcdef", 4)]
+    fn clear_range_safe_adjusts_the_cursor_without_splitting_unicode(
+        #[case] input: &str,
+        #[case] cursor_pos: usize,
+        #[case] start: usize,
+        #[case] end: usize,
+        #[case] expected_buffer: &str,
+        #[case] expected_pos: usize,
+    ) {
+        let mut line_buffer = buffer_with(input);
+        line_buffer.set_insertion_point(cursor_pos);
+
+        line_buffer.clear_range_safe(start..end);
+
+        assert_eq!(line_buffer.get_buffer(), expected_buffer);
+        assert_eq!(line_buffer.insertion_point(), expected_pos);
+        line_buffer.assert_valid();
+    }
+
+    #[rstest]
+    #[case::empty("", 0)]
+    #[case::root("/", 0)]
+    #[case::plain_component("/usr/local/bin", 11)]
+    #[case::trailing_slash_uses_previous_component("/usr/local/", 5)]
+    #[case::trailing_spaces_are_skipped("cd /tmp/foo  ", 8)]
+    #[case::unicode_component("cd /tmp/漢字", 8)]
+    #[case::unicode_component_with_trailing_spaces("cd /tmp/漢字  ", 8)]
+    #[case::wide_emoji_component("cd /tmp/🙂🙂", 8)]
+    fn filename_component_left_index_handles_empty_unicode_and_boundaries(
+        #[case] input: &str,
+        #[case] expected: usize,
+    ) {
+        let line_buffer = buffer_with(input);
+        assert_eq!(line_buffer.filename_component_left_index(), expected);
+    }
+
+    #[rstest]
+    #[case::empty("", 0, "")]
+    #[case::plain_whitespace_around_cursor("ab \t cd", 4, "abcd")]
+    #[case::unicode_whitespace_before_long_text("a\u{3000}bcdef", 4, "abcdef")]
+    #[case::wide_chars_survive("漢 \t 字abc", 3, "漢字abc")]
+    fn delete_horizontal_space_removes_unicode_whitespace(
+        #[case] input: &str,
+        #[case] cursor_pos: usize,
+        #[case] expected: &str,
+    ) {
+        let mut line_buffer = buffer_with(input);
+        line_buffer.set_insertion_point(cursor_pos);
+
+        line_buffer.delete_horizontal_space();
+
+        assert_eq!(line_buffer.get_buffer(), expected);
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn exchange_point_and_mark_round_trips_unicode_byte_positions() {
+        let mut line_buffer = buffer_with("aé🙂z");
+        assert!(!line_buffer.exchange_point_and_mark());
+        assert_eq!(line_buffer.mark(), None);
+
+        line_buffer.set_insertion_point(3);
+        line_buffer.set_mark();
+        line_buffer.set_insertion_point(7);
+
+        assert!(line_buffer.exchange_point_and_mark());
+        assert_eq!(line_buffer.insertion_point(), 3);
+        assert_eq!(line_buffer.mark(), Some(7));
+
+        assert!(line_buffer.exchange_point_and_mark());
+        assert_eq!(line_buffer.insertion_point(), 7);
+        assert_eq!(line_buffer.mark(), Some(3));
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn exchange_point_and_mark_rejects_a_stale_mark() {
+        let mut line_buffer = buffer_with("aé🙂z");
+        line_buffer.set_mark();
+        line_buffer.delete_left_grapheme();
+        let point_after_delete = line_buffer.insertion_point();
+
+        assert!(!line_buffer.exchange_point_and_mark());
+        assert_eq!(line_buffer.mark(), None);
+        assert_eq!(line_buffer.insertion_point(), point_after_delete);
+        line_buffer.assert_valid();
+    }
 }

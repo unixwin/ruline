@@ -108,3 +108,47 @@ impl<'a> AutoPairContext<'a> {
         self.action
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_pairs_find_unicode_opening_and_closing_chars() {
+        let pairs = AutoPairs::new([('「', '」'), ('🙂', '🙃')]);
+
+        assert_eq!(pairs.opening_pair('「'), Some(('「', '」')));
+        assert_eq!(pairs.closing_pair('」'), Some(('「', '」')));
+        assert_eq!(pairs.opening_pair('🙂'), Some(('🙂', '🙃')));
+        assert_eq!(pairs.closing_pair('🙃'), Some(('🙂', '🙃')));
+        assert_eq!(pairs.opening_pair('x'), None);
+    }
+
+    #[test]
+    fn context_exposes_empty_state() {
+        let context = AutoPairContext::new("", 0, ('(', ')'), None, AutoPairAction::Open);
+
+        assert_eq!(context.buffer(), "");
+        assert_eq!(context.insertion_point(), 0);
+        assert_eq!(context.pair(), ('(', ')'));
+        assert_eq!(context.selection(), None);
+        assert_eq!(context.action(), AutoPairAction::Open);
+    }
+
+    #[test]
+    fn context_exposes_unicode_byte_positions_and_selection() {
+        let context = AutoPairContext::new(
+            "aé🙂z",
+            7,
+            ('「', '」'),
+            Some(1..7),
+            AutoPairAction::SkipExistingCloser,
+        );
+
+        assert_eq!(context.buffer(), "aé🙂z");
+        assert_eq!(context.insertion_point(), 7);
+        assert_eq!(context.pair(), ('「', '」'));
+        assert_eq!(context.selection(), Some(1..7));
+        assert_eq!(context.action(), AutoPairAction::SkipExistingCloser);
+    }
+}

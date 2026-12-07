@@ -1726,4 +1726,101 @@ mod tests {
     ) {
         assert_eq!(expected, truncate_with_ansi(value, max_width));
     }
+
+    #[rstest]
+    #[case::empty_at_zero("", 0, 0)]
+    #[case::empty_out_of_range("", 3, 0)]
+    #[case::ascii_boundary("abc", 2, 2)]
+    #[case::ascii_end("abc", 3, 3)]
+    #[case::ascii_out_of_range("abc", 99, 3)]
+    #[case::before_multibyte("aé🙂汉", 1, 1)]
+    #[case::inside_two_byte_char("aé🙂汉", 2, 1)]
+    #[case::after_two_byte_char("aé🙂汉", 3, 3)]
+    #[case::inside_four_byte_char_start("aé🙂汉", 4, 3)]
+    #[case::inside_four_byte_char_end("aé🙂汉", 6, 3)]
+    #[case::after_four_byte_char("aé🙂汉", 7, 7)]
+    #[case::inside_three_byte_char("aé🙂汉", 8, 7)]
+    #[case::after_three_byte_char("aé🙂汉", 10, 10)]
+    #[case::unicode_out_of_range("aé🙂汉", 99, 10)]
+    fn floor_char_boundary_snaps_to_the_nearest_lower_boundary(
+        #[case] input: &str,
+        #[case] index: usize,
+        #[case] expected: usize,
+    ) {
+        assert_eq!(floor_char_boundary(input, index), expected);
+        assert!(input.is_char_boundary(expected));
+    }
+
+    #[rstest]
+    #[case::empty("", 0, "")]
+    #[case::ascii_boundary("aé🙂z", 1, "a")]
+    #[case::after_two_byte_char("aé🙂z", 3, "aé")]
+    #[case::after_wide_emoji("aé🙂z", 7, "aé🙂")]
+    #[case::end("aé🙂z", 8, "aé🙂z")]
+    fn completer_input_cursor_prefix_respects_unicode_boundaries(
+        #[case] buffer: &str,
+        #[case] insertion_point: usize,
+        #[case] expected: &str,
+    ) {
+        assert_eq!(
+            completer_input(buffer, insertion_point, None, InputMode::CursorPrefix),
+            (expected.to_string(), insertion_point)
+        );
+    }
+
+    #[test]
+    fn completer_input_diff_reports_unicode_byte_positions() {
+        assert_eq!(
+            completer_input("héllo 世界", 13, Some("héllo"), InputMode::Diff),
+            (" 世界".to_string(), 13)
+        );
+    }
+
+    #[test]
+    fn replace_in_buffer_snaps_unicode_spans_to_char_boundaries() {
+        let mut editor = Editor::default();
+        let mut line_buffer = LineBuffer::new();
+        line_buffer.set_buffer("aé🙂z".to_owned());
+        line_buffer.set_insertion_point(8);
+        editor.set_line_buffer(line_buffer, UndoBehavior::CreateUndoPoint);
+
+        replace_in_buffer(
+            Some(Suggestion {
+                value: "漢".to_string(),
+                span: Span::new(2, 6),
+                ..Default::default()
+            }),
+            &mut editor,
+            None,
+        );
+
+        assert_eq!(editor.get_buffer(), "a漢🙂z");
+        assert_eq!(editor.insertion_point(), 9);
+
+        editor.run_edit_command(&EditCommand::Undo);
+        assert_eq!(editor.get_buffer(), "aé🙂z");
+        assert_eq!(editor.insertion_point(), 8);
+    }
+
+    #[test]
+    fn replace_in_buffer_with_span_inside_one_grapheme_inserts_at_its_boundary() {
+        let mut editor = Editor::default();
+        let mut line_buffer = LineBuffer::new();
+        line_buffer.set_buffer("aé🙂z".to_owned());
+        line_buffer.set_insertion_point(8);
+        editor.set_line_buffer(line_buffer, UndoBehavior::CreateUndoPoint);
+
+        replace_in_buffer(
+            Some(Suggestion {
+                value: "x".to_string(),
+                span: Span::new(4, 6),
+                ..Default::default()
+            }),
+            &mut editor,
+            None,
+        );
+
+        assert_eq!(editor.get_buffer(), "aéx🙂z");
+        assert_eq!(editor.insertion_point(), 9);
+    }
 }
