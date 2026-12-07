@@ -2495,4 +2495,213 @@ mod test {
         assert_eq!(line_buffer.cursor(), Cursor::point(expected_position));
         line_buffer.assert_valid();
     }
+
+    #[test]
+    fn empty_buffer_edge_operations_are_noops() {
+        let mut line_buffer = LineBuffer::new();
+
+        line_buffer.move_left();
+        line_buffer.move_right();
+        line_buffer.move_line_up();
+        line_buffer.move_line_down();
+        line_buffer.delete_left_grapheme();
+        line_buffer.delete_right_grapheme();
+        line_buffer.delete_word_left();
+        line_buffer.delete_word_right();
+        line_buffer.clear_to_end();
+        line_buffer.clear_to_line_end();
+        line_buffer.clear_to_insertion_point();
+
+        assert!(line_buffer.is_empty());
+        assert_eq!(line_buffer.insertion_point(), 0);
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn deletion_at_populated_buffer_edges_is_a_noop() {
+        let mut line_buffer = buffer_with("ab");
+
+        line_buffer.move_to_start();
+        line_buffer.delete_left_grapheme();
+        assert_eq!(line_buffer.get_buffer(), "ab");
+        assert_eq!(line_buffer.insertion_point(), 0);
+
+        line_buffer.move_to_end();
+        line_buffer.delete_right_grapheme();
+        assert_eq!(line_buffer.get_buffer(), "ab");
+        assert_eq!(line_buffer.insertion_point(), line_buffer.len());
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn insertion_at_boundaries_preserves_multibyte_text() {
+        let mut line_buffer = buffer_with("a🦀z");
+
+        line_buffer.set_insertion_point(1);
+        line_buffer.insert_char('é');
+        assert_eq!(line_buffer.get_buffer(), "aé🦀z");
+        assert_eq!(line_buffer.insertion_point(), 3);
+
+        line_buffer.set_insertion_point(0);
+        line_buffer.insert_str("😀");
+        assert_eq!(line_buffer.get_buffer(), "😀aé🦀z");
+        assert_eq!(line_buffer.insertion_point(), 4);
+
+        line_buffer.move_to_end();
+        line_buffer.insert_char('!');
+        assert_eq!(line_buffer.get_buffer(), "😀aé🦀z!");
+        assert_eq!(line_buffer.insertion_point(), line_buffer.len());
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn grapheme_motion_treats_combining_marks_and_zwj_sequences_as_units() {
+        let family = "👨‍👩‍👧‍👦";
+        let combined = "e\u{301}";
+        let input = format!("a{combined}{family}z");
+        let mut line_buffer = buffer_with(&input);
+        let combined_end = 1 + combined.len();
+        let family_end = combined_end + family.len();
+
+        line_buffer.move_to_start();
+        line_buffer.move_right();
+        assert_eq!(line_buffer.insertion_point(), 1);
+        line_buffer.move_right();
+        assert_eq!(line_buffer.insertion_point(), combined_end);
+        line_buffer.move_right();
+        assert_eq!(line_buffer.insertion_point(), family_end);
+        line_buffer.move_right();
+        assert_eq!(line_buffer.insertion_point(), input.len());
+        line_buffer.move_right();
+        assert_eq!(line_buffer.insertion_point(), input.len());
+
+        line_buffer.move_left();
+        assert_eq!(line_buffer.insertion_point(), family_end);
+        line_buffer.move_left();
+        assert_eq!(line_buffer.insertion_point(), combined_end);
+        line_buffer.move_left();
+        assert_eq!(line_buffer.insertion_point(), 1);
+        line_buffer.move_left();
+        assert_eq!(line_buffer.insertion_point(), 0);
+        line_buffer.move_left();
+        assert_eq!(line_buffer.insertion_point(), 0);
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn deleting_left_removes_whole_combining_and_zwj_clusters() {
+        let family = "👨‍👩‍👧‍👦";
+        let input = format!("ae\u{301}{family}z");
+        let mut line_buffer = buffer_with(&input);
+
+        line_buffer.delete_left_grapheme();
+        assert_eq!(line_buffer.get_buffer(), format!("ae\u{301}{family}"));
+        line_buffer.delete_left_grapheme();
+        assert_eq!(line_buffer.get_buffer(), "ae\u{301}");
+        line_buffer.delete_left_grapheme();
+        assert_eq!(line_buffer.get_buffer(), "a");
+        line_buffer.delete_left_grapheme();
+        assert!(line_buffer.is_empty());
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn deleting_right_removes_whole_combining_and_zwj_clusters() {
+        let family = "👨‍👩‍👧‍👦";
+        let input = format!("e\u{301}{family}x");
+        let mut line_buffer = buffer_with(&input);
+        line_buffer.move_to_start();
+
+        line_buffer.delete_right_grapheme();
+        assert_eq!(line_buffer.get_buffer(), format!("{family}x"));
+        line_buffer.delete_right_grapheme();
+        assert_eq!(line_buffer.get_buffer(), "x");
+        line_buffer.delete_right_grapheme();
+        assert!(line_buffer.is_empty());
+        line_buffer.assert_valid();
+    }
+
+    #[rstest]
+    #[case::before_range(0, 0)]
+    #[case::at_range_start(1, 1)]
+    #[case::inside_range(3, 1)]
+    #[case::after_range(8, 2)]
+    fn clear_range_safe_tracks_cursor_across_multibyte_range(
+        #[case] cursor: usize,
+        #[case] expected_cursor: usize,
+    ) {
+        // In "aé🦀z", bytes 1..7 are the two complete graphemes `é🦀`.
+        let mut line_buffer = buffer_with("aé🦀z");
+        line_buffer.set_insertion_point(cursor);
+
+        line_buffer.clear_range_safe(1..7);
+
+        assert_eq!(line_buffer.get_buffer(), "az");
+        assert_eq!(line_buffer.insertion_point(), expected_cursor);
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn unicode_word_deletion_uses_word_and_grapheme_boundaries() {
+        let input = "alpha βγ delta";
+        let beta_start = "alpha ".len();
+        let beta_end = beta_start + "βγ".len();
+
+        let mut left = buffer_with(input);
+        left.set_insertion_point(beta_end);
+        left.delete_word_left();
+        assert_eq!(left.get_buffer(), "alpha  delta");
+        assert_eq!(left.insertion_point(), beta_start);
+        left.assert_valid();
+
+        let mut right = buffer_with(input);
+        right.set_insertion_point(beta_start);
+        right.delete_word_right();
+        assert_eq!(right.get_buffer(), "alpha  delta");
+        assert_eq!(right.insertion_point(), beta_start);
+        right.assert_valid();
+    }
+
+    #[test]
+    fn clear_to_line_end_preserves_newline_after_multibyte_text() {
+        let mut line_buffer = buffer_with("ab🦀\ncdé");
+        line_buffer.set_insertion_point(2);
+
+        line_buffer.clear_to_line_end();
+
+        assert_eq!(line_buffer.get_buffer(), "ab\ncdé");
+        assert_eq!(line_buffer.insertion_point(), 2);
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn swap_graphemes_keeps_combining_cluster_whole() {
+        let mut line_buffer = buffer_with("e\u{301}x");
+
+        line_buffer.swap_graphemes();
+
+        assert_eq!(line_buffer.get_buffer(), "xe\u{301}");
+        assert_eq!(line_buffer.insertion_point(), line_buffer.len());
+        line_buffer.assert_valid();
+    }
+
+    #[test]
+    fn long_line_multibyte_insert_move_and_delete_stays_valid() {
+        let input = format!("{}🦀{}", "a".repeat(4096), "b".repeat(4096));
+        let mut line_buffer = buffer_with(&input);
+        line_buffer.set_insertion_point(4096);
+
+        line_buffer.insert_str("é");
+        assert_eq!(line_buffer.insertion_point(), 4098);
+        line_buffer.move_right();
+        assert_eq!(line_buffer.insertion_point(), 4102);
+        line_buffer.move_left();
+        assert_eq!(line_buffer.insertion_point(), 4098);
+        line_buffer.delete_right_grapheme();
+
+        let expected = format!("{}é{}", "a".repeat(4096), "b".repeat(4096));
+        assert_eq!(line_buffer.get_buffer(), expected);
+        assert_eq!(line_buffer.insertion_point(), 4098);
+        line_buffer.assert_valid();
+    }
 }
