@@ -64,11 +64,24 @@ impl HistoryCursor {
             filter
         }
     }
+    /// GNU readline's empty-search guard (`string == 0 || *string == 0`):
+    /// an empty needle is not a wildcard and never selects history entries.
+    fn is_empty_search(&self) -> bool {
+        match &self.query {
+            HistoryNavigationQuery::PrefixSearch(needle)
+            | HistoryNavigationQuery::SubstringSearch(needle) => needle.is_empty(),
+            HistoryNavigationQuery::Normal(_) => false,
+        }
+    }
+
     fn navigate_in_direction(
         &mut self,
         history: &dyn History,
         direction: SearchDirection,
     ) -> Result<()> {
+        if self.is_empty_search() {
+            return Ok(());
+        }
         if direction == SearchDirection::Forward && self.current.is_none() {
             // if searching forward but we don't have a starting point, assume we are at the end
             return Ok(());
@@ -98,6 +111,9 @@ impl HistoryCursor {
     /// oldest entry, or on a history with nothing matching, it stays put
     /// — the case where GNU's `rl_get_previous_history` dings.
     pub fn jump_to_oldest(&mut self, history: &dyn History) -> Result<bool> {
+        if self.is_empty_search() {
+            return Ok(false);
+        }
         let mut oldest = history.search(SearchQuery {
             start_id: None,
             end_id: None,
@@ -195,6 +211,34 @@ mod tests {
             hist.save(HistoryItem::from_command_line(e.as_ref()))
                 .unwrap();
         });
+    }
+
+    #[test]
+    fn empty_prefix_search_matches_nothing() -> Result<()> {
+        let (mut hist, _) = create_history();
+        add_text_entries(hist.as_mut(), &["one", "two"]);
+        let mut cursor =
+            HistoryCursor::new(HistoryNavigationQuery::PrefixSearch(String::new()), None);
+
+        cursor.back(hist.as_ref())?;
+        assert_eq!(cursor.string_at_cursor(), None);
+        assert!(!cursor.jump_to_oldest(hist.as_ref())?);
+        assert_eq!(cursor.string_at_cursor(), None);
+        Ok(())
+    }
+
+    #[test]
+    fn empty_substring_search_matches_nothing() -> Result<()> {
+        let (mut hist, _) = create_history();
+        add_text_entries(hist.as_mut(), &["one", "two"]);
+        let mut cursor =
+            HistoryCursor::new(HistoryNavigationQuery::SubstringSearch(String::new()), None);
+
+        cursor.back(hist.as_ref())?;
+        assert_eq!(cursor.string_at_cursor(), None);
+        assert!(!cursor.jump_to_oldest(hist.as_ref())?);
+        assert_eq!(cursor.string_at_cursor(), None);
+        Ok(())
     }
 
     #[test]
@@ -502,20 +546,6 @@ mod tests {
         );
         cursor.back(&*hist)?;
         assert_eq!(cursor.string_at_cursor(), Some("substring".to_string()));
-        Ok(())
-    }
-
-    #[test]
-    fn substring_search_with_empty_value_returns_none() -> Result<()> {
-        let (mut hist, _) = create_history();
-        hist.save(HistoryItem::from_command_line("substring"))?;
-
-        let cursor = HistoryCursor::new(
-            HistoryNavigationQuery::SubstringSearch("".to_string()),
-            None,
-        );
-
-        assert_eq!(cursor.string_at_cursor(), None);
         Ok(())
     }
 
