@@ -39,3 +39,9 @@ cc -std=c11 -Wall -Wextra \
 
 LD_LIBRARY_PATH="$target${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$target/readline-smoke"
 python3 "$here/scripts/symbol-audit.py" "$library"
+
+cc -std=c11 -Wall -Wextra \
+    -I"$here/include" "$here/tests/readline_stream.c" \
+    -L"$target" -lreadline -Wl,-rpath,"$target" \
+    -o "$target/readline-stream"
+printf 'first\n\nlast' | "$target/readline-stream"

@@ -105,6 +105,51 @@ enum Outcome {
     Error,
 }
 
+/// Read plain text without putting a pipe or file into terminal mode.
+/// Keep stdio buffering on the caller's FILE, including across stream switches.
+#[cfg(unix)]
+unsafe fn read_redirected() -> *mut c_char {
+    crate::display::write_output(prompt_text().as_bytes());
+    completion::run_pre_input_hook();
+    let stream = state::effective_instream();
+    let mut bytes = Vec::new();
+    let limit = (i32::MAX - state::end().max(0)).saturating_sub(1) as usize;
+    loop {
+        // SAFETY: the application keeps its input FILE live during readline.
+        let ch = unsafe { libc::fgetc(stream) };
+        if ch == libc::EOF {
+            if unsafe { libc::ferror(stream) } != 0 {
+                return ptr::null_mut();
+            }
+            if bytes.is_empty() && state::end() == 0 {
+                mark_eof();
+                return ptr::null_mut();
+            }
+            break;
+        }
+        if ch == i32::from(b'\n') {
+            break;
+        }
+        if bytes.len() >= limit {
+            return ptr::null_mut();
+        }
+        bytes.push(ch as u8);
+    }
+
+    // Preserve any text and insertion point supplied by startup hooks.
+    let Ok(text) = CString::new(bytes) else {
+        return ptr::null_mut();
+    };
+    if state::end() == 0 {
+        line::set_line_bytes(text.as_bytes());
+    } else {
+        unsafe { line::rl_insert_text(text.as_ptr()) };
+    }
+    mark_done();
+    // SAFETY: rl_initialize created the NUL-terminated ABI line buffer.
+    unsafe { crate::misc_text::strdup(state::line_buffer()) }
+}
+
 /// Read one line with ruline and return a malloc-compatible C string.
 ///
 /// A NULL return means EOF, an interrupt, or a terminal error, matching the
@@ -127,6 +172,15 @@ pub unsafe extern "C" fn readline(prompt: *const c_char) -> *mut c_char {
         state::set_pending_input(0);
         mark_eof();
         return ptr::null_mut();
+    }
+
+    #[cfg(unix)]
+    {
+        let stream = state::effective_instream();
+        // SAFETY: the caller supplies a live FILE or defaults to stdin.
+        if !stream.is_null() && unsafe { libc::isatty(libc::fileno(stream)) } == 0 {
+            return unsafe { read_redirected() };
+        }
     }
 
     let mut editor = live::abi_editor();
