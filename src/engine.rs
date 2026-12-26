@@ -3063,7 +3063,7 @@ impl Reedline {
                         // longjmps out of the command but leaves the rest
                         // of the input buffer intact, so the keys that
                         // arrived in the same batch must still run.
-                        self.pending_events.extend(queue.drain(..));
+                        self.pending_events.append(&mut queue);
                     }
                     // A clear earlier in this batch left it hidden and no
                     // paint follows. The exit is what to report, so a failed
