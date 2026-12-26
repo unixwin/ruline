@@ -727,7 +727,7 @@ fn rl_completion_entry_function_alone_completes_the_live_line() {
         rl_last_func = None;
     }
     let routed = emacs().parse_event(key(KeyCode::Tab, KeyModifiers::NONE));
-    let (status, line) = run(&payload(routed), "git chec", 8);
+    let (status, line) = run(&payload(routed), "git check", 9);
     unsafe { rl_completion_entry_function = None };
     assert_eq!(status, HostCommandStatus::Continue);
     assert_eq!(line.buffer, "git checkout ");
