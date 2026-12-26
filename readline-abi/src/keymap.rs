@@ -476,6 +476,9 @@ fn ensure_initialized() {
         }
 
         rebuild_funmap(&state);
+        drop(state);
+
+        snapshot_pristine_keymaps();
     });
 }
 
@@ -2898,6 +2901,219 @@ pub unsafe extern "C" fn rl_re_read_init_file(_count: c_int, _key: c_int) -> c_i
     result
 }
 
+// --- Live dispatch support -------------------------------------------------
+//
+// A live ruline editor implements GNU's default bindings natively.  The live
+// bridge (`crate::live`) routes a key through this ABI keymap only when the
+// application changed what the key does, so it needs the keymaps as
+// initialization left them to compare against.  `ensure_initialized`
+// snapshots them once, before any caller can bind anything.
+
+/// `(live keymap, pristine copy)` addresses for every keymap reachable from
+/// the built-in maps at initialization.  The copies live for the process.
+static PRISTINE_KEYMAPS: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
+
+/// Deep-copy `map`, sharing one copy per source map (the emacs standard map
+/// and its ESC/C-x entries reach the same meta/ctlx maps the table also
+/// lists on their own).
+fn copy_keymap_tree(map: Keymap, copies: &mut Vec<(usize, usize)>, depth: usize) -> Keymap {
+    if map.is_null() || depth > MAX_KEYMAP_DEPTH {
+        return ptr::null_mut();
+    }
+    if let Some(&(_, copy)) = copies.iter().find(|(source, _)| *source == map as usize) {
+        return copy as Keymap;
+    }
+    let copy = make_bare_keymap();
+    if copy.is_null() {
+        return copy;
+    }
+    copies.push((map as usize, copy as usize));
+    for index in 0..KEYMAP_SIZE {
+        // SAFETY: both maps are KEYMAP_SIZE entry arrays.
+        let entry = unsafe { *map.add(index) };
+        let copied = match entry.r#type {
+            ISKMAP if !entry.function.is_null() => KeymapEntry {
+                r#type: ISKMAP,
+                function: copy_keymap_tree(entry.function.cast(), copies, depth + 1).cast(),
+            },
+            ISMACR if !entry.function.is_null() => KeymapEntry {
+                r#type: ISMACR,
+                function: duplicate_bytes(c_bytes(entry.function as *const c_char)).cast(),
+            },
+            _ => entry,
+        };
+        // SAFETY: `copy` is a fresh KEYMAP_SIZE entry array.
+        unsafe { *copy.add(index) = copied };
+    }
+    copy
+}
+
+fn snapshot_pristine_keymaps() {
+    let mut copies = Vec::new();
+    for map in [
+        standard_keymap_ptr(),
+        meta_keymap_ptr(),
+        ctlx_keymap_ptr(),
+        vi_insertion_keymap_ptr(),
+        vi_movement_keymap_ptr(),
+    ] {
+        copy_keymap_tree(map, &mut copies, 0);
+    }
+    *PRISTINE_KEYMAPS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = copies;
+}
+
+/// Bound on keymap nesting for the recursive walks below; GNU's longest
+/// default chain is four keys (`\e[3;5~`).
+const MAX_KEYMAP_DEPTH: usize = 32;
+
+/// The copy of `map` taken at initialization, or `None` for a keymap the
+/// application made itself (every binding in one of those is its own).
+pub(crate) fn pristine_keymap(map: Keymap) -> Option<Keymap> {
+    ensure_initialized();
+    PRISTINE_KEYMAPS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .iter()
+        .find(|(live, _)| *live == map as usize)
+        .map(|(_, copy)| *copy as Keymap)
+}
+
+/// The built-in map for an editing mode: emacs keeps the selected map unless
+/// it is one of the vi maps (an application may select its own emacs-style
+/// map with `rl_set_keymap`); vi selects the insertion or movement map.
+pub(crate) fn emacs_dispatch_keymap() -> Keymap {
+    ensure_initialized();
+    let current = store().current;
+    if current.is_null()
+        || current == vi_insertion_keymap_ptr()
+        || current == vi_movement_keymap_ptr()
+    {
+        standard_keymap_ptr()
+    } else {
+        current
+    }
+}
+
+pub(crate) fn vi_dispatch_keymap(movement: bool) -> Keymap {
+    ensure_initialized();
+    if movement {
+        vi_movement_keymap_ptr()
+    } else {
+        vi_insertion_keymap_ptr()
+    }
+}
+
+/// Make `map` the current keymap for a command dispatched from it, with the
+/// editing mode it belongs to: GNU's `_rl_keymap` and `rl_editing_mode` as
+/// the key that reached the command leaves them, so `rl_get_keymap()` and the
+/// mode-dependent command bodies see the live editor's mode.
+pub(crate) fn enter_dispatch_keymap(map: Keymap) {
+    ensure_initialized();
+    if map.is_null() {
+        return;
+    }
+    let replace = unsafe { ptr::addr_of!(VI_REPLACE_KEYMAP).read() };
+    let vi = map == vi_insertion_keymap_ptr()
+        || map == vi_movement_keymap_ptr()
+        || (!replace.is_null() && map == replace);
+    let mut guard = store();
+    guard.current = map;
+    guard.editing_mode = if vi { EditMode::Vi } else { EditMode::Emacs };
+    drop(guard);
+    state::set_editing_mode(if vi { 0 } else { 1 });
+}
+
+/// Where a key sequence lands in a keymap trie.
+#[derive(Clone, Copy)]
+pub(crate) enum KeyResolution {
+    /// Every key was consumed and the last one names an `ISFUNC` or `ISMACR`
+    /// entry of `map`.
+    Binding { map: Keymap, entry: KeymapEntry },
+    /// Every key was consumed and the last one names a child keymap: the
+    /// sequence is a prefix of longer bindings.
+    Prefix(Keymap),
+    /// A function or macro (or a missing keymap) was reached before the last
+    /// key: the keys are not one binding of this map.
+    Mismatch,
+}
+
+/// Walk `keys` from `map` the way `_rl_dispatch_subseq` descends through
+/// `ISKMAP` entries.  Raw bytes, no meta conversion: the live bridge already
+/// spells a meta key as ESC plus the key.
+pub(crate) fn resolve_key_sequence(map: Keymap, keys: &[u8]) -> KeyResolution {
+    if map.is_null() || keys.is_empty() {
+        return KeyResolution::Mismatch;
+    }
+    let mut current = map;
+    for (index, key) in keys.iter().enumerate() {
+        // SAFETY: `current` is a KEYMAP_SIZE entry array and a byte indexes
+        // inside it.
+        let entry = unsafe { *current.add(*key as usize) };
+        let last = index + 1 == keys.len();
+        if entry.r#type == ISKMAP {
+            let child = entry.function.cast::<KeymapEntry>();
+            if child.is_null() {
+                return KeyResolution::Mismatch;
+            }
+            if last {
+                return KeyResolution::Prefix(child);
+            }
+            current = child;
+        } else if last {
+            return KeyResolution::Binding {
+                map: current,
+                entry,
+            };
+        } else {
+            return KeyResolution::Mismatch;
+        }
+    }
+    KeyResolution::Mismatch
+}
+
+/// Whether two keymap entries bind the same thing: the same function, the
+/// same macro text, or equal child keymaps.
+pub(crate) fn entries_equal(left: KeymapEntry, right: KeymapEntry) -> bool {
+    entries_equal_at(left, right, 0)
+}
+
+fn entries_equal_at(left: KeymapEntry, right: KeymapEntry, depth: usize) -> bool {
+    if left.r#type != right.r#type {
+        return false;
+    }
+    match left.r#type {
+        ISKMAP => keymaps_equal_at(left.function.cast(), right.function.cast(), depth + 1),
+        ISMACR => {
+            left.function.is_null() == right.function.is_null()
+                && c_bytes(left.function as *const c_char)
+                    == c_bytes(right.function as *const c_char)
+        }
+        _ => left.function == right.function,
+    }
+}
+
+/// Whether two keymaps (and every keymap below them) bind the same keys the
+/// same way.
+pub(crate) fn keymaps_equal(left: Keymap, right: Keymap) -> bool {
+    keymaps_equal_at(left, right, 0)
+}
+
+fn keymaps_equal_at(left: Keymap, right: Keymap, depth: usize) -> bool {
+    if left == right {
+        return true;
+    }
+    if left.is_null() || right.is_null() || depth > MAX_KEYMAP_DEPTH {
+        return false;
+    }
+    (0..KEYMAP_SIZE).all(|index| {
+        // SAFETY: both maps are KEYMAP_SIZE entry arrays.
+        let (a, b) = unsafe { (*left.add(index), *right.add(index)) };
+        entries_equal_at(a, b, depth)
+    })
+}
+
 // --- Tests ----------------------------------------------------------------
 
 #[cfg(test)]
@@ -2906,6 +3122,77 @@ mod tests {
 
     unsafe extern "C" fn test_command(_: c_int, _: c_int) -> c_int {
         0
+    }
+
+    // The live-dispatch tests read only the snapshot and private copies: the
+    // other tests in this module rebind keys in the live maps concurrently.
+
+    #[test]
+    fn pristine_snapshot_keeps_the_default_trie() {
+        ensure_initialized();
+        for map in [
+            standard_keymap_ptr(),
+            meta_keymap_ptr(),
+            ctlx_keymap_ptr(),
+            vi_insertion_keymap_ptr(),
+            vi_movement_keymap_ptr(),
+        ] {
+            let pristine = pristine_keymap(map).expect("built-in maps are snapshotted");
+            assert_ne!(pristine, map, "the snapshot is a copy");
+        }
+        let standard = pristine_keymap(standard_keymap_ptr()).unwrap();
+        // The terminal-sequence chain was copied with the map.
+        match resolve_key_sequence(standard, b"\x1b[A") {
+            KeyResolution::Binding { entry, .. } => {
+                assert_eq!(entry.r#type, ISFUNC);
+                assert_eq!(
+                    entry.function,
+                    function_to_ptr(default_command("previous-history"))
+                );
+            }
+            _ => panic!("\\e[A is a complete binding"),
+        }
+        // ESC and C-x lead to the copies of the meta and ctlx maps.
+        match resolve_key_sequence(standard, b"\x1b") {
+            KeyResolution::Prefix(meta) => {
+                assert_eq!(Some(meta), pristine_keymap(meta_keymap_ptr()));
+            }
+            _ => panic!("ESC is a prefix"),
+        }
+        assert!(matches!(
+            resolve_key_sequence(standard, b"\x18"),
+            KeyResolution::Prefix(_)
+        ));
+        // C-a is a function, so nothing continues past it.
+        assert!(matches!(
+            resolve_key_sequence(standard, b"\x01\x02"),
+            KeyResolution::Mismatch
+        ));
+    }
+
+    #[test]
+    fn keymap_equality_sees_a_changed_child_binding() {
+        ensure_initialized();
+        let original = pristine_keymap(standard_keymap_ptr()).unwrap();
+        let copy = copy_keymap_tree(original, &mut Vec::new(), 0);
+        assert!(keymaps_equal(original, copy));
+        // SAFETY: `copy` and its ctlx child are private copies.
+        unsafe {
+            let ctlx = (*copy.add(0x18)).function.cast::<KeymapEntry>();
+            (*ctlx.add(b'z' as usize)).function = test_command as *const () as *mut c_void;
+        }
+        assert!(!keymaps_equal(original, copy));
+        let (
+            KeyResolution::Binding { entry: before, .. },
+            KeyResolution::Binding { entry: after, .. },
+        ) = (
+            resolve_key_sequence(original, b"\x18z"),
+            resolve_key_sequence(copy, b"\x18z"),
+        )
+        else {
+            panic!("C-x z is a binding slot in both maps");
+        };
+        assert!(!entries_equal(before, after));
     }
 
     /// Translate a bind spelling and look up the raw key bytes, the way a

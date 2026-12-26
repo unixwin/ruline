@@ -24,6 +24,11 @@ extern "C" {
 #define RL_VERSION_MAJOR 8
 #define RL_VERSION_MINOR 3
 
+/* Readline command parsing treats only horizontal blanks as whitespace. */
+#ifndef whitespace
+#define whitespace(ch) ((ch) == '\t' || (ch) == ' ')
+#endif
+
 /* Prompt markers.  Bytes between these markers are emitted but do not count
  * toward the visible prompt width. */
 #define RL_PROMPT_START_IGNORE '\001'
@@ -74,6 +79,7 @@ typedef void rl_compdisp_func_t(char **, int, int);
 typedef int rl_hook_func_t(void);
 typedef int rl_getc_func_t(FILE *);
 typedef int rl_linebuf_func_t(char *, int);
+typedef int rl_icpfunc_t(char *);
 typedef int rl_icppfunc_t(char **);
 typedef char *rl_cpvfunc_t(void);
 typedef void rl_voidfunc_t(void);
