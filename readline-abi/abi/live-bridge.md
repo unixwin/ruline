@@ -75,11 +75,35 @@ the bridge declines payloads that are not its own or that name a keymap it
 never dispatched from (`foreign_and_forged_payloads_are_declined`), and runs
 a payload a suspended editor returned (`suspended_commands_run_against_the_editor_line`).
 
+## Terminal checks with GNU Readline 8.3 examples
+
+On Linux, build GNU Readline 8.3 separately and set `GNU_SRC` to its build
+tree. Run `sh readline-abi/scripts/smoke.sh debug` in the ruline checkout,
+then compile the upstream examples against the local headers and library.
+FileMan declares its own external allocator, supplied here by GNU's
+`xmalloc.o`. No GNU object is part of the ruline library.
+
+```sh
+for app in rlkeymaps rltest fileman; do
+    cc -include string.h -include stdlib.h -include unistd.h \
+       -Ireadline-abi/include "$GNU_SRC/examples/$app.c" "$GNU_SRC/xmalloc.o" \
+       -Ltarget/debug -Wl,-rpath,"$PWD/target/debug" -lreadline -o "target/$app"
+done
+```
+
+Use a terminal with `INPUTRC=/dev/null`. Compare with the same examples
+linked against GNU Readline.
+
+- `target/rlkeymaps` exits with status zero.
+- In `target/rltest`, enter `alpha`, press Up and Enter, then enter `list`.
+  Both entries 0 and 1 should be `alpha`. Enter `quit`.
+- In `target/fileman`, type `he`, press Tab and Enter. Look for
+  `Display this text.` in the help listing. Enter `quit`.
+
 ## Remaining gaps
 
-- **Terminal-driven paths are wiring-tested only.**  `readline()` itself,
-  `rl_event_hook` polling and the prompt rendering need a TTY; the PTY
-  `readline()` driver in `tests/conformance` is the last-mile oracle.
+- **Terminal hooks.** These examples leave event polling and exact prompt
+  rendering unverified.
 - **Separate state.**  The ABI kill ring, undo list and keyboard-macro
   recorder are not ruline's: a plugin's `rl_yank`/`rl_do_undo` see what ABI
   commands recorded.  The ABI undo list is dropped whenever ruline edited
@@ -95,7 +119,6 @@ a payload a suspended editor returned (`suspended_commands_run_against_the_edito
   non-incremental search string is being typed suspends `read_line`, and the
   host runs it with `live::run_suspended_command` (keys it pushes back are
   not replayed on that path).
-- **niubash wiring.**  niubash#775 still has to install `AbiEditMode`,
-  `AbiCommandHandler` (with its `bind -x` handler as the fallback) and
-  `run_line_start_hooks` on its editor, and export the ABI symbols from its
-  binary for `enable -f` loadables.
+- **Host integration.** [niubash#775](https://github.com/unixwin/niubash/issues/775)
+  records separate host acceptance. The standalone examples do not verify
+  which bridge version an embedding executable uses.

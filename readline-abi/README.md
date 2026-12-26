@@ -187,7 +187,7 @@ is not declared.  There are no silent stubs.
 `readline::live` (a Rust API, not part of the C ABI) connects this ABI to a
 live `ruline::Reedline`, so a plugin's bindings, bound functions and
 completion hooks act on the line the user is typing.  `readline()` is built
-from it, and an embedding host (niubash, niubash#775) installs the same
+from it, and an embedding host can install the same
 pieces on its own editor:
 
 ```rust
