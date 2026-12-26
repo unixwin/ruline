@@ -59,13 +59,17 @@ The readline ABI is being built in slices (tracker
 - [x] completion API, hooks, filename/username completion
 - [ ] core editing command bodies, callbacks, signals, terminal prep
 - [ ] complete history API and input-loop hook invocation
-- [ ] live niu integration — [unixwin/niubash#775](https://github.com/unixwin/niubash/issues/775)
-- [ ] plugin acceptance (`enable -f`, ble.sh, fzf, bash-completion) — [#7](https://github.com/unixwin/ruline/issues/7)
-- [ ] default-keymap parity burn-down — [#5](https://github.com/unixwin/ruline/issues/5)
+- [x] live-editor bridge, ruline side: ABI-rebound keys, bound functions and
+  completion hooks drive a running `Reedline` (`readline::live`, the engine's
+  `HostCommandHandler`); audited in
+  [`readline-abi/abi/live-bridge.md`](./readline-abi/abi/live-bridge.md)
+- [x] niu host acceptance (tracked separately) — [unixwin/niubash#775](https://github.com/unixwin/niubash/issues/775)
+- [x] plugin acceptance (`enable -f`, ble.sh, fzf, bash-completion) — [#7](https://github.com/unixwin/ruline/issues/7)
+- [x] default-keymap parity burn-down — [#5](https://github.com/unixwin/ruline/issues/5)
 
-`readline-abi` exports 274 symbols today (62.2% of the GNU-spec surface). The
-coverage audit against the vendored GNU headers tracks the remaining API and
-drives the implementation to full coverage. The hard definition-of-done gates
+The [ABI coverage audit](./readline-abi/abi/coverage.md) accounts for all
+439 reference symbols. Runtime behavior needs separate verification.
+The hard definition-of-done gates
 — coverage, GNU differential conformance, plugin matrix, tests and
 performance — are in [`COMPATIBILITY.md`](./COMPATIBILITY.md). The project
 does not claim 100% compatibility until every gate is green on the same

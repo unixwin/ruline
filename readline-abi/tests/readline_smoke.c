@@ -2410,7 +2410,19 @@ static int test_vi_commands(void) {
     return 0;
 }
 
+/* Command table callbacks used by GNU's FileMan example. */
+static int skip_blanks(char *line) {
+    int offset = 0;
+    while (whitespace(line[offset])) {
+        offset++;
+    }
+    return offset;
+}
+
 int main(void) {
+    rl_icpfunc_t *command = skip_blanks;
+    CHECK(command(" \thelp") == 2);
+    CHECK(command("\n") == 0);
     if (test_state_and_text() != 0) {
         return 1;
     }
