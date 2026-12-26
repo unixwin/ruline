@@ -851,4 +851,78 @@ mod tests {
 
         assert_eq!(output, expected);
     }
+
+    #[test]
+    fn empty_input_is_incomplete_but_not_invalid() {
+        let output = vi_parse(&[]);
+
+        assert_eq!(
+            output,
+            ParsedViSequence {
+                multiplier: None,
+                command: None,
+                count: None,
+                motion: ParseResult::Incomplete,
+            }
+        );
+        assert!(output.is_valid());
+        assert!(!output.is_complete(ViMode::Normal));
+        assert!(!output.is_complete(ViMode::Visual));
+        assert_eq!(
+            output.to_reedline_event(&mut Vi::default()),
+            ReedlineEvent::None
+        );
+    }
+
+    #[rstest]
+    #[case::right_until(&['f', '漢'], Motion::RightUntil('漢'))]
+    #[case::right_before(&['t', '漢'], Motion::RightBefore('漢'))]
+    #[case::left_until(&['F', '🙂'], Motion::LeftUntil('🙂'))]
+    #[case::left_before(&['T', '🙂'], Motion::LeftBefore('🙂'))]
+    fn unicode_chars_are_valid_find_motion_arguments(
+        #[case] input: &[char],
+        #[case] expected: Motion,
+    ) {
+        let output = vi_parse(input);
+
+        assert_eq!(output.motion, ParseResult::Valid(expected));
+        assert!(output.is_valid());
+        assert!(output.is_complete(ViMode::Normal));
+    }
+
+    #[test]
+    fn unicode_chars_are_valid_command_arguments() {
+        let replace = vi_parse(&['r', '漢']);
+        assert_eq!(replace.command, Some(Command::ReplaceChar('漢')));
+        assert!(replace.is_complete(ViMode::Normal));
+
+        let mark = vi_parse(&['m', '界']);
+        assert_eq!(mark.command, Some(Command::SetMark('界')));
+        assert!(mark.is_complete(ViMode::Normal));
+    }
+
+    #[test]
+    fn a_bare_unicode_char_is_invalid_input() {
+        let output = vi_parse(&['é']);
+
+        assert_eq!(output.motion, ParseResult::Invalid);
+        assert!(!output.is_valid());
+        assert_eq!(
+            output.to_reedline_event(&mut Vi::default()),
+            ReedlineEvent::None
+        );
+    }
+
+    #[test]
+    fn counts_clamp_exactly_at_the_u16_boundary() {
+        let at_max: Vec<char> = "65535l".chars().collect();
+        let output = vi_parse(&at_max);
+        assert_eq!(output.multiplier, Some(65535));
+        assert_eq!(output.motion, ParseResult::Valid(Motion::Right));
+
+        let above_max: Vec<char> = "65536l".chars().collect();
+        let output = vi_parse(&above_max);
+        assert_eq!(output.multiplier, Some(65535));
+        assert_eq!(output.motion, ParseResult::Valid(Motion::Right));
+    }
 }

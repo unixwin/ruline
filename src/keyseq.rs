@@ -356,6 +356,88 @@ mod tests {
         assert_eq!(parse_readline_chord(r"\C-x\C-"), None);
         assert_eq!(parse_readline_chord(""), None);
     }
+
+    #[test]
+    fn empty_whitespace_and_dangling_sequences_are_handled() {
+        assert_eq!(parse_readline_keyseq(""), None);
+        assert_eq!(parse_readline_keyseq(" \t "), None);
+        assert_eq!(parse_readline_keyseq(r"\C-"), None);
+        assert_eq!(parse_readline_keyseq(r"\M-"), None);
+        assert_eq!(
+            parse_readline_keyseq("^"),
+            Some((KeyModifiers::NONE, KeyCode::Char('^')))
+        );
+        assert_eq!(parse_readline_keyseq("ab"), None);
+        assert_eq!(parse_readline_keyseq(r"\C-x\C-e"), None);
+        assert_eq!(split_readline_units(""), Some(vec![]));
+        assert_eq!(split_readline_units(r"\e["), None);
+        assert_eq!(split_readline_units("^["), Some(vec!["^["]));
+    }
+
+    #[test]
+    fn parses_unicode_literals_and_modifier_bodies_as_whole_chars() {
+        assert_eq!(
+            parse_readline_keyseq("é"),
+            Some((KeyModifiers::NONE, KeyCode::Char('é')))
+        );
+        assert_eq!(
+            parse_readline_keyseq("界"),
+            Some((KeyModifiers::NONE, KeyCode::Char('界')))
+        );
+        assert_eq!(
+            parse_readline_keyseq(r"\C-é"),
+            Some((KeyModifiers::CONTROL, KeyCode::Char('é')))
+        );
+        assert_eq!(
+            parse_readline_keyseq(r"\M-界"),
+            Some((KeyModifiers::ALT, KeyCode::Char('界')))
+        );
+        assert_eq!(
+            parse_readline_keyseq(r"\e界"),
+            Some((KeyModifiers::ALT, KeyCode::Char('界')))
+        );
+    }
+
+    #[test]
+    fn splits_unicode_units_on_utf8_byte_boundaries() {
+        let units = split_readline_units(r"\C-éx").unwrap();
+        assert_eq!(units, vec![r"\C-é", "x"]);
+        assert_eq!(units[0].len(), r"\C-".len() + 'é'.len_utf8());
+
+        assert_eq!(
+            parse_readline_chord(r"\C-éx"),
+            Some(vec![
+                (KeyModifiers::CONTROL, KeyCode::Char('é')),
+                (KeyModifiers::NONE, KeyCode::Char('x')),
+            ])
+        );
+        assert_eq!(
+            split_readline_units(r"\M-界\ec"),
+            Some(vec![r"\M-界", r"\ec"])
+        );
+        assert_eq!(
+            parse_readline_chord("é界"),
+            Some(vec![
+                (KeyModifiers::NONE, KeyCode::Char('é')),
+                (KeyModifiers::NONE, KeyCode::Char('界')),
+            ])
+        );
+    }
+
+    #[test]
+    fn splits_caret_csi_as_one_chord_unit() {
+        assert_eq!(
+            split_readline_units(r"^[[A\C-a"),
+            Some(vec!["^[[A", r"\C-a"])
+        );
+        assert_eq!(
+            parse_readline_chord(r"^[[A\C-a"),
+            Some(vec![
+                (KeyModifiers::NONE, KeyCode::Up),
+                (KeyModifiers::CONTROL, KeyCode::Char('a')),
+            ])
+        );
+    }
 }
 
 #[cfg(test)]
