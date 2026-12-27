@@ -8026,6 +8026,35 @@ mod tests {
         );
     }
 
+    #[test]
+    fn shifted_uppercase_host_binding_writes_back_line_and_point() {
+        let mut rl = seam_engine(emacs_with(
+            KeyModifiers::NONE,
+            KeyCode::Char('A'),
+            ReedlineEvent::ExecuteHostCommand("rewrite".into()),
+        ))
+        .with_host_command_handler(Box::new(ClosureHandler(
+            |invocation: &HostInvocation<'_>, line: &mut HostLine| {
+                assert_eq!(invocation.command, "rewrite");
+                assert_eq!(line.buffer, "ab");
+                assert_eq!(line.insertion_point, 2);
+                line.buffer = "xy".into();
+                line.insertion_point = 1;
+                HostCommandStatus::Continue
+            },
+        )));
+
+        drive(&mut rl, &text_keys("ab"));
+        drive(&mut rl, &[shift(KeyCode::Char('A'))]);
+        assert_eq!(rl.editor.get_buffer(), "xy");
+        assert_eq!(rl.editor.insertion_point(), 1);
+        drive(&mut rl, &[ch('z')]);
+        assert_eq!(
+            drive_for_signal(&mut rl, &[key(KeyCode::Enter)]),
+            Some(Signal::Success("xzy".into()))
+        );
+    }
+
     /// A payload the handler declines keeps the old suspending exit, and the
     /// handler's scratch edits are discarded.
     #[test]
