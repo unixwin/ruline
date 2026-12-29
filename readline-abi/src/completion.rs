@@ -17,7 +17,7 @@ use std::os::raw::{c_char, c_int};
 use std::path::PathBuf;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, Once};
 
 use crate::line;
 use crate::state;
@@ -117,9 +117,7 @@ unsafe extern "C" fn default_quote_filename(
         return bytes_to_c(c_bytes(text));
     }
     let opening = first_byte(set);
-    if opening == 0 {
-        return bytes_to_c(c_bytes(text));
-    }
+    // An empty (non-NULL) set prefixes NUL and reports NUL to the caller.
     if !quote_character.is_null() {
         *quote_character = opening as c_char;
     }
@@ -135,8 +133,7 @@ pub static mut rl_filename_quoting_function: RlQuoteFunc = Some(default_quote_fi
 pub static mut rl_char_is_quoted_p: RlLinebufFunc = None;
 
 #[no_mangle]
-pub static mut rl_completer_word_break_characters: *mut c_char =
-    BASIC_WORD_BREAK_CHARS.as_ptr() as *mut c_char;
+pub static mut rl_completer_word_break_characters: *mut c_char = ptr::null_mut();
 #[no_mangle]
 pub static mut rl_completer_quote_characters: *mut c_char = ptr::null_mut();
 #[no_mangle]
@@ -745,9 +742,13 @@ fn insert_text_bytes(bytes: &[u8]) {
 /// A custom word-break set installed before initialization is preserved; only
 /// the NULL default is replaced, matching readline.c.
 pub(crate) fn initialize_defaults() {
-    if completer_word_break_characters().is_null() {
-        set_completer_word_break_characters(basic_word_break_characters());
-    }
+    // Later rl_initialize calls must preserve even an explicit NULL.
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        if completer_word_break_characters().is_null() {
+            set_completer_word_break_characters(basic_word_break_characters());
+        }
+    });
 }
 
 pub(crate) fn run_startup_hook() {

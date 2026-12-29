@@ -1423,9 +1423,8 @@ static int test_completion(void) {
     CHECK(rl_completion_mode(rl_complete) == '\t');
     rl_completer_word_break_characters = NULL;
     rl_initialize();
-    CHECK(rl_completer_word_break_characters != NULL);
-    CHECK(strcmp(rl_completer_word_break_characters,
-                 rl_basic_word_break_characters) == 0);
+    CHECK(rl_completer_word_break_characters == NULL);
+    rl_completer_word_break_characters = rl_basic_word_break_characters;
 
     snprintf(text, sizeof(text), "%s/alpha", directory);
     unlink(text);
