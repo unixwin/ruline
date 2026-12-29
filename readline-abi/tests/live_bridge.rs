@@ -367,6 +367,27 @@ fn default_bindings_stay_with_the_wrapped_mode() {
 }
 
 #[test]
+fn shifted_ascii_selects_the_uppercase_plugin_binding() {
+    let _lock = lock();
+    let _lower = Rebind::function("a", Some(shout_line), standard_map());
+    let _upper = Rebind::function("A", Some(bracket_word), standard_map());
+    let mut mode = emacs();
+
+    for c in ['a', 'A'] {
+        let command = payload(mode.parse_event(key(KeyCode::Char(c), KeyModifiers::SHIFT)));
+        let (status, line) = run(&command, "echo hi", 7);
+        assert_eq!(status, HostCommandStatus::Continue);
+        assert_eq!(line.buffer, "echo [hi]");
+        assert_eq!(line.insertion_point, 9);
+        assert_eq!(LAST_KEY.load(Ordering::SeqCst), i32::from(b'A'));
+        assert_eq!(*SEEN_KEYSEQ.lock().unwrap(), b"A");
+    }
+
+    let command = payload(mode.parse_event(ch('a')));
+    assert_eq!(run(&command, "echo hi", 7).1.buffer, "ECHO HI");
+}
+
+#[test]
 fn rebound_key_runs_its_function_against_the_live_line() {
     let _lock = lock();
     let before = CALLS.load(Ordering::SeqCst);
