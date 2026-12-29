@@ -486,6 +486,16 @@ impl Emacs {
 
                 self.keybindings
                     .find_binding(modifier, KeyCode::Char(c))
+                    .or_else(|| {
+                        // Terminals can report a literal `A` as Shift+a. Only
+                        // fall back to its host callback if Shift+a was free.
+                        if modifier != KeyModifiers::SHIFT || !c.is_ascii_lowercase() {
+                            return None;
+                        }
+                        self.keybindings
+                            .find_binding(KeyModifiers::NONE, KeyCode::Char(c.to_ascii_uppercase()))
+                            .filter(|event| matches!(event, ReedlineEvent::ExecuteHostCommand(_)))
+                    })
                     .unwrap_or_else(|| {
                         if modifier == KeyModifiers::NONE
                             || modifier == KeyModifiers::SHIFT
@@ -650,6 +660,44 @@ mod test {
 
     fn key(c: char, modifiers: KeyModifiers) -> ReedlineRawEvent {
         ReedlineRawEvent::try_from(Event::Key(KeyEvent::new(KeyCode::Char(c), modifiers))).unwrap()
+    }
+
+    #[test]
+    fn shifted_uppercase_host_binding_respects_explicit_shift_and_plain_keys() {
+        let mut bindings = default_emacs_keybindings();
+        let host = ReedlineEvent::ExecuteHostCommand("upper".into());
+        bindings.add_binding(KeyModifiers::NONE, KeyCode::Char('A'), host.clone());
+        bindings.add_binding(
+            KeyModifiers::NONE,
+            KeyCode::Char('B'),
+            ReedlineEvent::ClearScreen,
+        );
+        let mut emacs = Emacs::new(bindings.clone());
+        assert_eq!(emacs.parse_event(key('A', KeyModifiers::NONE)), host);
+        assert_eq!(emacs.parse_event(key('a', KeyModifiers::SHIFT)), host);
+        assert_eq!(
+            emacs.parse_event(key('a', KeyModifiers::NONE)),
+            edit_bind(EditCommand::InsertChar('a'))
+        );
+        assert_eq!(
+            emacs.parse_event(key('B', KeyModifiers::SHIFT)),
+            edit_bind(EditCommand::InsertChar('B'))
+        );
+        assert_ne!(
+            emacs.parse_event(key('A', KeyModifiers::CONTROL | KeyModifiers::SHIFT)),
+            host
+        );
+
+        bindings.add_binding(
+            KeyModifiers::SHIFT,
+            KeyCode::Char('a'),
+            ReedlineEvent::ClearScreen,
+        );
+        let mut emacs = Emacs::new(bindings);
+        assert_eq!(
+            emacs.parse_event(key('A', KeyModifiers::SHIFT)),
+            ReedlineEvent::ClearScreen
+        );
     }
 
     /// `C-x` arms the chord prefix (`ReedlineEvent::Pending`); the next
