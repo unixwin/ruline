@@ -32,6 +32,14 @@ fi
 ln -sf libreadline.so "$target/libreadline.so.8"
 
 cc -std=c11 -Wall -Wextra \
+    -I"$here/include" "$here/tests/completion_defaults.c" \
+    -L"$target" -lreadline -Wl,-rpath,"$target" \
+    -o "$target/completion-defaults"
+"$target/completion-defaults"
+"$target/completion-defaults" basic
+"$target/completion-defaults" override
+
+cc -std=c11 -Wall -Wextra \
     -I"$here/include" \
     "$here/tests/readline_smoke.c" \
     -L"$target" -lreadline -Wl,-rpath,"$target" \
