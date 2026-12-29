@@ -126,6 +126,10 @@ pub fn key_bytes(code: KeyCode, modifiers: KeyModifiers) -> Option<Vec<u8>> {
     let control = modifiers.contains(KeyModifiers::CONTROL);
     let mut bytes = match code {
         KeyCode::Char(c) if control => vec![control_byte(c)?],
+        // Match the editor's Shift+a spelling of A before looking up a plugin binding.
+        KeyCode::Char(c) if modifiers == KeyModifiers::SHIFT && c.is_ascii_lowercase() => {
+            vec![c.to_ascii_uppercase() as u8]
+        }
         KeyCode::Char(c) => {
             let mut buffer = [0u8; 4];
             c.encode_utf8(&mut buffer).as_bytes().to_vec()
