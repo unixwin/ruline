@@ -239,7 +239,16 @@ pub(crate) fn wrap_position<'a>(
     }
     let (mut row, mut col) = (0u16, 0u16);
     for piece in pieces {
-        for grapheme in strip_ansi(piece).graphemes(true) {
+        // Plain text needs no ANSI parsing or copy. Check all controls
+        // because the stripper also handles non-escape controls such as tabs.
+        let stripped;
+        let text = if piece.chars().any(char::is_control) {
+            stripped = strip_ansi(piece);
+            stripped.as_str()
+        } else {
+            piece
+        };
+        for grapheme in text.graphemes(true) {
             let (at, width) = advance_grapheme((row, col), grapheme, terminal_columns);
             (row, col) = at;
             col = col.saturating_add(width);
