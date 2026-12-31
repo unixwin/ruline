@@ -1,0 +1,112 @@
+main - all features, inherited
+  readline-abi unit tests                        51 passed   0 failed   0 ignored
+  tests/callback.rs                               6 passed   0 failed   0 ignored
+  tests/display_state.rs                          7 passed   0 failed   0 ignored
+  tests/editing_commands.rs                       9 passed   0 failed   0 ignored
+  tests/history_nav.rs                            2 passed   0 failed   0 ignored
+  tests/live_bridge.rs                           19 passed   0 failed   0 ignored
+  tests/remaining_abi.rs                          4 passed   0 failed   0 ignored
+  tests/text_remain.rs                           13 passed   0 failed   0 ignored
+  tests/vi_commands.rs                           13 passed   0 failed   0 ignored
+  ruline unit tests                            2659 passed  10 failed   7 ignored
+  readline doctests                               0 passed   0 failed   0 ignored
+  ruline doctests                                33 passed   0 failed   0 ignored
+  Total                                        2816 passed  10 failed   7 ignored
+  FAILED engine::tests::a_hint_keeps_its_sgr_only_while_coloring_is_on
+  FAILED engine::tests::resize_event_repaint_redraws_only_the_last_prompt_line
+  FAILED painting::painter::tests::crossterm_defaults_were_the_bright_palette_entries
+  FAILED painting::painter::tests::resize_frame_moves_up_from_the_cursor_to_the_region_row
+  FAILED painting::painter::tests::resize_frame_paints_once_when_the_flushed_console_agrees
+  FAILED painting::painter::tests::resize_frame_redraws_only_the_last_prompt_line
+  FAILED painting::painter::tests::resize_frame_repaints_at_the_post_flush_size_when_the_console_moved
+  FAILED painting::painter::tests::test_growth_follows_a_cursor_below_the_cached_anchor
+  FAILED painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_1_under_reported
+  FAILED painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_2_unreported
+
+patched - all features, inherited
+  readline-abi unit tests                        51 passed   0 failed   0 ignored
+  tests/callback.rs                               6 passed   0 failed   0 ignored
+  tests/display_state.rs                          7 passed   0 failed   0 ignored
+  tests/editing_commands.rs                       9 passed   0 failed   0 ignored
+  tests/history_file.rs                           1 passed   0 failed   0 ignored
+  tests/history_nav.rs                            2 passed   0 failed   0 ignored
+  tests/live_bridge.rs                           19 passed   0 failed   0 ignored
+  tests/remaining_abi.rs                          4 passed   0 failed   0 ignored
+  tests/text_remain.rs                           13 passed   0 failed   0 ignored
+  tests/vi_commands.rs                           13 passed   0 failed   0 ignored
+  ruline unit tests                            2660 passed  10 failed   7 ignored
+  readline doctests                               0 passed   0 failed   0 ignored
+  ruline doctests                                33 passed   0 failed   0 ignored
+  Total                                        2818 passed  10 failed   7 ignored
+  FAILED engine::tests::a_hint_keeps_its_sgr_only_while_coloring_is_on
+  FAILED engine::tests::resize_event_repaint_redraws_only_the_last_prompt_line
+  FAILED painting::painter::tests::crossterm_defaults_were_the_bright_palette_entries
+  FAILED painting::painter::tests::resize_frame_moves_up_from_the_cursor_to_the_region_row
+  FAILED painting::painter::tests::resize_frame_paints_once_when_the_flushed_console_agrees
+  FAILED painting::painter::tests::resize_frame_redraws_only_the_last_prompt_line
+  FAILED painting::painter::tests::resize_frame_repaints_at_the_post_flush_size_when_the_console_moved
+  FAILED painting::painter::tests::test_growth_follows_a_cursor_below_the_cached_anchor
+  FAILED painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_1_under_reported
+  FAILED painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_2_unreported
+
+main - all features, xterm and NO_COLOR unset
+  readline-abi unit tests                        51 passed   0 failed   0 ignored
+  tests/callback.rs                               6 passed   0 failed   0 ignored
+  tests/display_state.rs                          7 passed   0 failed   0 ignored
+  tests/editing_commands.rs                       9 passed   0 failed   0 ignored
+  tests/history_nav.rs                            2 passed   0 failed   0 ignored
+  tests/live_bridge.rs                           19 passed   0 failed   0 ignored
+  tests/remaining_abi.rs                          4 passed   0 failed   0 ignored
+  tests/text_remain.rs                           13 passed   0 failed   0 ignored
+  tests/vi_commands.rs                           13 passed   0 failed   0 ignored
+  ruline unit tests                            2669 passed   0 failed   7 ignored
+  readline doctests                               0 passed   0 failed   0 ignored
+  ruline doctests                                33 passed   0 failed   0 ignored
+  Total                                        2826 passed   0 failed   7 ignored
+
+patched - all features, xterm and NO_COLOR unset
+  readline-abi unit tests                        51 passed   0 failed   0 ignored
+  tests/callback.rs                               6 passed   0 failed   0 ignored
+  tests/display_state.rs                          7 passed   0 failed   0 ignored
+  tests/editing_commands.rs                       9 passed   0 failed   0 ignored
+  tests/history_file.rs                           1 passed   0 failed   0 ignored
+  tests/history_nav.rs                            2 passed   0 failed   0 ignored
+  tests/live_bridge.rs                           19 passed   0 failed   0 ignored
+  tests/remaining_abi.rs                          4 passed   0 failed   0 ignored
+  tests/text_remain.rs                           13 passed   0 failed   0 ignored
+  tests/vi_commands.rs                           13 passed   0 failed   0 ignored
+  ruline unit tests                            2670 passed   0 failed   7 ignored
+  readline doctests                               0 passed   0 failed   0 ignored
+  ruline doctests                                33 passed   0 failed   0 ignored
+  Total                                        2828 passed   0 failed   7 ignored
+
+main - default features, xterm and NO_COLOR unset
+  readline-abi unit tests                        51 passed   0 failed   0 ignored
+  tests/callback.rs                               6 passed   0 failed   0 ignored
+  tests/display_state.rs                          7 passed   0 failed   0 ignored
+  tests/editing_commands.rs                       9 passed   0 failed   0 ignored
+  tests/history_nav.rs                            2 passed   0 failed   0 ignored
+  tests/live_bridge.rs                           19 passed   0 failed   0 ignored
+  tests/remaining_abi.rs                          4 passed   0 failed   0 ignored
+  tests/text_remain.rs                           13 passed   0 failed   0 ignored
+  tests/vi_commands.rs                           13 passed   0 failed   0 ignored
+  ruline unit tests                            2638 passed   0 failed   7 ignored
+  readline doctests                               0 passed   0 failed   0 ignored
+  ruline doctests                                33 passed   0 failed   0 ignored
+  Total                                        2795 passed   0 failed   7 ignored
+
+patched - default features, xterm and NO_COLOR unset
+  readline-abi unit tests                        51 passed   0 failed   0 ignored
+  tests/callback.rs                               6 passed   0 failed   0 ignored
+  tests/display_state.rs                          7 passed   0 failed   0 ignored
+  tests/editing_commands.rs                       9 passed   0 failed   0 ignored
+  tests/history_file.rs                           1 passed   0 failed   0 ignored
+  tests/history_nav.rs                            2 passed   0 failed   0 ignored
+  tests/live_bridge.rs                           19 passed   0 failed   0 ignored
+  tests/remaining_abi.rs                          4 passed   0 failed   0 ignored
+  tests/text_remain.rs                           13 passed   0 failed   0 ignored
+  tests/vi_commands.rs                           13 passed   0 failed   0 ignored
+  ruline unit tests                            2639 passed   0 failed   7 ignored
+  readline doctests                               0 passed   0 failed   0 ignored
+  ruline doctests                                33 passed   0 failed   0 ignored
+  Total                                        2797 passed   0 failed   7 ignored
