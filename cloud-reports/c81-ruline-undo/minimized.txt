@@ -1,0 +1,45 @@
+g08 c C-b C-f y C-_
+g09 c C-a C-e d C-_
+g11 b é C-_
+g13 é 🙂 C-_
+k03 c C-a Del C-_
+k04 c C-a Del C-_
+k05 c C-a Del C-_
+k06 b C-b C-d C-_
+k10 c C-a C-k C-_
+k11 c C-b C-k C-_
+k12 o C-a M-d C-_
+k13 SP C-a M-d C-_
+k14 SP C-a M-d C-_
+k15 é C-b C-k C-_
+k16 b C-a M-d C-_
+k17 c C-k C-_
+k18 c M-d C-_
+y04 d C-a M-d C-_
+y06 a C-u C-y C-y C-_
+y08 a C-u x C-y C-_
+y10 b C-u C-y y C-_
+y11 a C-u C-y M-y C-_
+y12 b C-u C-y M-y C-_
+y13 b C-u C-y M-y C-_
+y14 b C-u C-y M-y C-_
+r01 C-_
+r02 C-_
+r03 C-_
+r04 C-xC-u
+r05 b C-u C-_ c C-_
+r06 b BS C-_ c C-_
+r08 C-_
+r09 C-_
+m01 c C-a M-u C-_
+m02 C C-a M-l C-_
+m03 C C-a M-c C-_
+m04 c C-b M-u C-_
+m05 C C-a M-u C-_
+m07 SP C-a M-u C-_
+m08 SP C-a M-u C-_
+m09 a b C-t C-_
+m12 b SP d M-b M-t C-_
+m13 SP C-b M-\ C-_
+m15 b M-u C-_
+m16 b C-a M-u C-_

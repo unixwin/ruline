@@ -1,0 +1,79 @@
+# Insert runs and undo boundaries
+g01 abc C-_
+g02 ab SP cd C-_
+g03 abcdefghijklmnopqrst C-_
+g04 abcdefghijklmnopqrstu C-_
+g05 abcdefghijklmnopqrstu C-_ C-_
+g06 ab C-b x C-_
+g07 ab C-b x C-_ C-_
+g08 abc C-b C-f xy C-_
+g09 abc C-a C-e d C-_
+g10 abc C-e d C-_
+g11 abé C-_
+g12 éa C-_
+g13 aé🙂 C-_
+g14 abcdefghijklmnopqrstu C-_ x C-_
+g15 abc C-b C-_
+g16 hello C-xC-u
+# Per-press deletes, forward and backward kills
+k01 abc BS BS C-_
+k02 abc BS BS C-_ C-_
+k03 abc C-a Del C-_
+k04 abc C-a Del Del C-_
+k05 abc C-a Del Del C-_ C-_
+k06 ab C-b C-d C-_
+k07 abc C-u C-_
+k08 one SP two C-w C-_
+k09 abc SP def M-BS C-_
+k10 abc C-a C-k C-_
+k11 abc C-b C-k C-_
+k12 one SP two C-a M-d C-_
+k13 one SP two C-a M-d M-d C-_
+k14 one SP two C-a M-d M-d C-_ C-_
+k15 abé C-b C-k C-_
+k16 a SP b C-a M-d C-_ x
+k17 abc C-k C-_
+k18 abc M-d C-_
+# Yank / yank-pop and typing next to the yank
+y01 abc C-u C-y C-_
+y02 abc C-u C-y C-_ C-_
+y03 ab C-u C-y C-_ C-_ C-_
+y04 hello SP world C-a M-d C-y C-_ C-_
+y05 abc C-b C-k C-y C-_
+y06 a C-u C-y C-y C-_
+y07 ab C-u C-y C-y C-_
+y08 a C-u x C-y C-_
+y09 ab C-u x C-y C-_
+y10 ab C-u C-y xy C-_
+y11 a C-u C-y M-y C-_
+y12 a C-u b C-u C-y M-y C-_
+y13 a C-u b C-u C-y M-y C-_ C-_
+y14 a C-u b C-u C-y M-y C-_ C-_ C-_
+# Repeated undo, exhaustion and editing after undo
+r01 C-_
+r02 abc C-_ C-_
+r03 abc C-_ C-_ C-_
+r04 abc C-xC-u C-xC-u
+r05 ab C-u C-_ c C-_
+r06 ab BS C-_ c C-_
+r07 ab C-a x C-_ y C-_
+r08 abc BS C-_ C-_ C-_
+r09 abc BS M-r C-_
+r10 abc BS M-2 C-_
+# Modification commands
+m01 abc C-a M-u C-_
+m02 ABC C-a M-l C-_
+m03 aBC C-a M-c C-_
+m04 abc C-b M-u C-_
+m05 ABC C-a M-u C-_
+m06 abc C-a M-u C-_ C-_
+m07 one SP two C-a M-u M-u C-_
+m08 one SP two C-a M-u M-u C-_ C-_
+m09 ab C-t C-_
+m10 abc C-b C-t C-_
+m11 ab SP cd M-t C-_
+m12 ab SP cd M-b M-t C-_
+m13 a SP SP b C-b C-b M-\ C-_
+m14 a SP SP b C-b M-\ C-_
+m15 ab M-u C-_
+m16 ab C-a M-u C-_ x
