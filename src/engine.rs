@@ -11,7 +11,6 @@ use {
         core_editor::{EditCommandStatus, EditStack, Editor},
         edit_mode::{EditMode, Emacs},
         enums::{EventStatus, ReedlineEvent},
-        highlighter::SimpleMatchHighlighter,
         hinter::Hinter,
         history::{
             FileBackedHistory, History, HistoryCursor, HistoryItem, HistoryItemId,
@@ -440,6 +439,10 @@ pub struct Reedline {
     // Kept outside `HistoryCursor` because the *query* retargets on
     // every needle edit while the direction persists between them.
     isearch_direction: SearchDirection,
+    // Byte offset of the last successful occurrence, not the end of the entry.
+    // A failed extension/repeat leaves this point (and the shown line) alone.
+    isearch_point: usize,
+    isearch_failed: bool,
 
     // GNU `rl_skip_csi_sequence`/`rl_arrow_keys` input reads
     // (text.c:639/653): a dispatched `SkipCsiSequence`/
@@ -1199,6 +1202,8 @@ impl Reedline {
             operate_and_get_next: None,
             history_line_search: None,
             isearch_direction: SearchDirection::Backward,
+            isearch_point: 0,
+            isearch_failed: false,
             pending_csi_skip: false,
             pending_arrow_prefix: false,
             replay_depth: 0,
@@ -3402,29 +3407,21 @@ impl Reedline {
                 // isearch.c: `rl_reverse_search_history` inside the
                 // search continues — or flips to — backward.
                 self.isearch_direction = SearchDirection::Backward;
-                self.history_cursor.back(self.history.as_ref())?;
+                self.repeat_isearch(SearchDirection::Backward)?;
                 Ok(EventStatus::Handled)
             }
             ReedlineEvent::ForwardSearchHistory => {
-                // isearch.c: `rl_forward_search_history` inside the
-                // search continues — or flips to — forward.
                 self.isearch_direction = SearchDirection::Forward;
-                self.history_cursor.forward(self.history.as_ref())?;
-                if self.history_cursor.string_at_cursor().is_none() {
-                    self.history_cursor.back(self.history.as_ref())?;
-                }
+                self.repeat_isearch(SearchDirection::Forward)?;
                 Ok(EventStatus::Handled)
             }
             ReedlineEvent::NextHistory | ReedlineEvent::Down => {
-                self.history_cursor.forward(self.history.as_ref())?;
-                // Hacky way to ensure that we don't fall of into failed search going forward
-                if self.history_cursor.string_at_cursor().is_none() {
-                    self.history_cursor.back(self.history.as_ref())?;
-                }
+                self.repeat_isearch(SearchDirection::Forward)?;
                 Ok(EventStatus::Handled)
             }
             ReedlineEvent::FirstHistoryEntry => {
                 if self.history_cursor.jump_to_oldest(self.history.as_ref())? {
+                    self.sync_isearch_point_after_jump();
                     Ok(EventStatus::Handled)
                 } else {
                     Ok(EventStatus::Inapplicable)
@@ -3432,6 +3429,7 @@ impl Reedline {
             }
             ReedlineEvent::LastHistoryEntry => {
                 if self.history_cursor.past_newest() {
+                    self.sync_isearch_point_after_jump();
                     Ok(EventStatus::Handled)
                 } else {
                     Ok(EventStatus::Inapplicable)
@@ -4915,6 +4913,8 @@ impl Reedline {
             self.get_history_session_id(),
         );
         self.isearch_direction = direction;
+        self.isearch_point = self.editor.insertion_point();
+        self.isearch_failed = false;
         self.input_mode = InputMode::HistorySearch;
     }
 
@@ -4932,23 +4932,26 @@ impl Reedline {
     /// entry (buffer and cursor then keep the pre-search state,
     /// which is also GNU's no-match fini outcome).
     fn finalize_history_search(&mut self) {
-        let Some(string) = self.history_cursor.string_at_cursor() else {
+        let recalled = self.history_cursor.string_at_cursor();
+        let on_history = recalled.is_some();
+        if let Some(line) = recalled {
+            self.editor.set_buffer(line, UndoBehavior::CreateUndoPoint);
+        }
+        let point = self
+            .editor
+            .get_buffer()
+            .floor_char_boundary(self.isearch_point);
+        if !on_history && point == self.editor.insertion_point() {
             return;
-        };
-        let point = match self.history_cursor.get_navigation() {
-            HistoryNavigationQuery::SubstringSearch(needle) if !needle.is_empty() => {
-                string.rfind(&needle).unwrap_or(string.len())
-            }
-            _ => string.len(),
-        };
-        self.editor
-            .set_buffer(string, UndoBehavior::CreateUndoPoint);
-        let point = point.min(self.editor.get_buffer().len());
+        }
         self.editor.edit_buffer(
             |buf| buf.set_insertion_point(point),
             UndoBehavior::MoveCursor,
         );
         self.editor.commit_cursor();
+        if !on_history {
+            return; // A match in the draft changes point but not history position.
+        }
         // Accepting an isearch match leaves the history position
         // on the found entry (GNU's isearch lands `where_history`
         // there too), which `OperateAndGetNext`/`YankLastArg` read.
@@ -5261,43 +5264,117 @@ impl Reedline {
         }
     }
 
-    /// Retarget the incremental search at a new needle: rebuild the
-    /// cursor on the needle and step to its newest match. When the
-    /// needle matches nothing, GNU does not drop the display to an
-    /// empty line — the failed search returns the position to
-    /// `last_found_line` and keeps showing that line under a failed
-    /// prompt (isearch.c:863-870) — so the previous match is carried
-    /// over as the cursor's entry while the (failed) needle stays
-    /// the query.
+    fn sync_isearch_point_after_jump(&mut self) {
+        let needle = self.history_cursor.get_navigation();
+        let line = self
+            .history_cursor
+            .current_item()
+            .map(|item| item.command_line.as_str());
+        let hit = match (line, needle) {
+            (Some(line), HistoryNavigationQuery::SubstringSearch(needle)) if !needle.is_empty() => {
+                line.rfind(&needle)
+            }
+            _ => None,
+        };
+        self.isearch_point =
+            hit.unwrap_or_else(|| line.map_or_else(|| self.editor.insertion_point(), str::len));
+        self.isearch_failed = hit.is_none();
+    }
+
+    fn repeat_isearch(&mut self, direction: SearchDirection) -> io::Result<()> {
+        if let HistoryNavigationQuery::SubstringSearch(needle) =
+            self.history_cursor.get_navigation()
+        {
+            if !needle.is_empty() {
+                self.seek_isearch(needle, direction, true)?;
+            }
+        }
+        Ok(())
+    }
+
     fn retarget_isearch_needle(&mut self, needle: String) -> io::Result<()> {
-        let last_match = self.history_cursor.current_item().cloned();
+        self.seek_isearch(needle, self.isearch_direction, false)
+    }
+
+    /// Continue from the current occurrence. Extending the needle can
+    /// still match at point; repeating must advance at least one character.
+    /// Only step through history once the current line has been exhausted.
+    fn seek_isearch(
+        &mut self,
+        needle: String,
+        direction: SearchDirection,
+        repeat: bool,
+    ) -> io::Result<()> {
+        let last = self.history_cursor.current_item();
+        let line = last.map_or_else(|| self.editor.get_buffer(), |item| &item.command_line);
+        let point = line.floor_char_boundary(self.isearch_point);
+        let mut hit = None;
+        // Forward history search enters at the history position: its first
+        // query looks beyond the entry on which the editor is standing.
+        if !needle.is_empty() && (last.is_some() || direction == SearchDirection::Backward) {
+            hit = match direction {
+                SearchDirection::Backward => {
+                    // Limit the possible *start*, not the match end: the
+                    // next occurrence can overlap the current one ("aaa"/"aa").
+                    let last_start = if repeat {
+                        point.checked_sub(1)
+                    } else {
+                        Some(point)
+                    };
+                    last_start.and_then(|i| {
+                        let end = line.floor_char_boundary(i.saturating_add(needle.len()));
+                        line[..end].rfind(&needle)
+                    })
+                }
+                SearchDirection::Forward => {
+                    let start = if repeat {
+                        line[point..].chars().next().map(|c| point + c.len_utf8())
+                    } else {
+                        Some(point)
+                    };
+                    start.and_then(|i| line[i..].find(&needle).map(|offset| i + offset))
+                }
+            };
+        }
         let mut cursor = HistoryCursor::new(
-            HistoryNavigationQuery::SubstringSearch(needle),
+            HistoryNavigationQuery::SubstringSearch(needle.clone()),
             self.get_history_session_id(),
         );
-        match self.isearch_direction {
-            SearchDirection::Backward => cursor.back(self.history.as_mut())?,
-            SearchDirection::Forward => {
-                // isearch.c: forward searches continue from
-                // `cxt->history_pos` — the last match, else the
-                // entry the line stands on (`where_history()`).
-                // `start_id` is exclusive, so the seed itself is
-                // skipped; at the live line there is nothing newer
-                // and the cursor stays empty (GNU fails the search).
-                let stand = last_match.clone().or_else(|| {
-                    self.history_recall_pos
-                        .and_then(|id| self.history.load(id).ok())
-                });
-                if let Some(seed) = stand {
-                    cursor.set_current(seed);
-                    cursor.forward(self.history.as_mut())?;
+        if let Some(item) = last {
+            cursor.set_current(item.clone());
+        }
+        if hit.is_none() && !needle.is_empty() {
+            match direction {
+                SearchDirection::Backward => cursor.back(self.history.as_ref())?,
+                SearchDirection::Forward => {
+                    if last.is_none() {
+                        if let Some(seed) = self
+                            .history_recall_pos
+                            .and_then(|id| self.history.load(id).ok())
+                        {
+                            cursor.set_current(seed);
+                        }
+                    }
+                    cursor.forward(self.history.as_ref())?;
+                }
+            }
+            // A backward miss leaves the history cursor in place.
+            if let Some(item) = cursor.current_item().filter(|item| Some(*item) != last) {
+                hit = match direction {
+                    SearchDirection::Backward => item.command_line.rfind(&needle),
+                    SearchDirection::Forward => item.command_line.find(&needle),
+                };
+            }
+            if hit.is_none() {
+                // A forward miss, conversely, steps past the newest entry.
+                if let Some(item) = last {
+                    cursor.set_current(item.clone());
                 }
             }
         }
-        if cursor.string_at_cursor().is_none() {
-            if let Some(item) = last_match {
-                cursor.set_current(item);
-            }
+        self.isearch_failed = hit.is_none();
+        if let Some(offset) = hit {
+            self.isearch_point = offset;
         }
         self.history_cursor = cursor;
         Ok(())
@@ -6035,45 +6112,41 @@ impl Reedline {
         let navigation = self.history_cursor.get_navigation();
 
         if let HistoryNavigationQuery::SubstringSearch(substring) = navigation {
-            // The search is failing when the needle matches nothing —
-            // including when the display keeps the last match after a
-            // failed needle extension (GNU keeps the line and flags
-            // the prompt failed, isearch.c:863-870), so the test is
-            // "the shown line contains the needle", not "a line is
-            // shown at all".
-            let status = if !substring.is_empty()
-                && !self
-                    .history_cursor
-                    .string_at_cursor()
-                    .is_some_and(|line| line.contains(substring.as_str()))
-            {
+            let status = if self.isearch_failed {
                 PromptHistorySearchStatus::Failing
             } else {
                 PromptHistorySearchStatus::Passing
             };
-
-            // The prompt passes through raw, but the search term is typed or
-            // pasted, not the host's.
             let prompt_history_search =
                 PromptHistorySearch::new(status, escape_control(&substring).into_owned());
-
-            let res_string = self.history_cursor.string_at_cursor().unwrap_or_default();
-
-            // Highlight matches
-            let res_string = if use_ansi_coloring {
-                let match_highlighter = SimpleMatchHighlighter::new(substring);
-                let styled = match_highlighter.highlight(&res_string, 0);
-                styled.render_simple()
-            } else {
-                escape_control(&res_string).into_owned()
+            let line = self
+                .history_cursor
+                .current_item()
+                .map_or_else(|| self.editor.get_buffer(), |item| &item.command_line);
+            let (before, after) = line.split_at(line.floor_char_boundary(self.isearch_point));
+            let before = escape_control(before);
+            // Escape editable text before adding styling; only the selected
+            // occurrence (not every equal substring) is active.
+            let after = match after.strip_prefix(&substring) {
+                Some(rest)
+                    if use_ansi_coloring && !self.isearch_failed && !substring.is_empty() =>
+                {
+                    format!(
+                        "{}{}",
+                        Color::Green.paint(escape_control(&substring)),
+                        escape_control(rest)
+                    )
+                    .into()
+                }
+                _ => escape_control(after),
             };
 
             let lines = PromptLines::new(
                 prompt,
                 self.prompt_edit_mode(),
                 Some(prompt_history_search),
-                &res_string,
-                "",
+                &before,
+                &after,
                 "",
             );
 
@@ -10834,7 +10907,7 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
         Reedline::create()
-            .with_highlighter(Box::new(SimpleMatchHighlighter::default()))
+            .with_highlighter(Box::new(crate::SimpleMatchHighlighter::default()))
             .with_abbreviations(map)
     }
 
@@ -11084,7 +11157,7 @@ mod tests {
     #[cfg(feature = "bashisms")]
     fn reedline_with_history_default(entries: &[&str]) -> Reedline {
         let mut reedline =
-            Reedline::create().with_highlighter(Box::new(SimpleMatchHighlighter::default()));
+            Reedline::create().with_highlighter(Box::new(crate::SimpleMatchHighlighter::default()));
         for entry in entries {
             reedline
                 .history

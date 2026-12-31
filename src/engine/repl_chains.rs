@@ -690,7 +690,7 @@ fn expect_search_frame(rl: &mut Reedline, text: &str, column: u16) {
         .expect("search frame shows candidate");
     assert_eq!(
         col,
-        label.len() as u16 + column,
+        label.width() as u16 + column,
         "visible cursor in {frame:?}"
     );
 }
@@ -746,6 +746,29 @@ fn chain_isearch_frame_displays_draft_at_entry() {
     press(&mut rl, ctrl('b'));
     press(&mut rl, ctrl('r'));
     expect_search_frame(&mut rl, "draft", 4);
+}
+
+#[test]
+fn chain_isearch_frame_repeats_overlapping_utf8_matches() {
+    let mut rl = search_frame_engine();
+    seed_history(&mut rl, &["ééé"]);
+    press(&mut rl, ctrl('r'));
+    type_str(&mut rl, "éé");
+    expect_search_frame(&mut rl, "ééé", 1);
+    press(&mut rl, ctrl('r'));
+    expect_search_frame(&mut rl, "ééé", 0);
+}
+
+#[test]
+fn chain_isearch_frame_does_not_restart_after_erasing_at_oldest_match() {
+    let mut rl = search_frame_engine();
+    press(&mut rl, ctrl('r'));
+    press(&mut rl, ch('r'));
+    press(&mut rl, key(KeyCode::Backspace));
+    press(&mut rl, ch('g'));
+    expect_search_frame(&mut rl, "echo red", 5);
+    press(&mut rl, ctrl('e'));
+    expect(&rl, "finish on last match", "echo red", 8);
 }
 
 #[test]
