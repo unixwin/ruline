@@ -1,0 +1,90 @@
+{"id":"E-last","op":"expand","keys":"!!","seed":["cd old","echo arg a"]}
+{"id":"E-relative","op":"expand","keys":"!-2","seed":["cd old","echo arg a"]}
+{"id":"E-word","op":"expand","keys":"!$","seed":["cd old","echo arg a"]}
+{"id":"E-substring","op":"expand","keys":"!?arg?:%","seed":["cd old","echo arg a"]}
+{"id":"E-range","op":"expand","keys":"!!:1-2","seed":["cd old","echo arg a"]}
+{"id":"E-substitute","op":"expand","keys":"!!:gs/a/X/","seed":["cd old","echo arg a"]}
+{"id":"E-quick","op":"expand","keys":"^arg^word^","seed":["cd old","echo arg a"]}
+{"id":"E-print","op":"expand","keys":"!!:p","seed":["cd old","echo arg a"]}
+{"id":"E-missing","op":"expand","keys":"!lost","seed":["cd old","echo arg a"]}
+{"id":"E-reverse","op":"expand","keys":"!!:2-1","seed":["cd old","echo arg a"]}
+{"id":"E-caret","op":"expand","keys":"!!:2^","seed":["cd old","echo arg a"]}
+{"id":"E-short","op":"expand","keys":"!^-0","seed":["cd old","echo arg a"]}
+{"id":"E-quote","op":"expand","keys":"'!!'","seed":["cd old","echo arg a"],"options":{"QUOTES":1}}
+{"id":"S-prev","op":"nav","keys":"\u0010","seed":["alpha","abc"]}
+{"id":"S-draft","op":"nav","keys":"z\u0010\u000e","seed":["alpha","abc"]}
+{"id":"S-typed","op":"nav","keys":"z\u0010","seed":["alpha","abc"]}
+{"id":"S-next","op":"nav","keys":"\u000e","seed":["alpha","abc"]}
+{"id":"S-oldest","op":"nav","keys":"\u0010\u0010\u0010","seed":["alpha","abc"]}
+{"id":"S-prefix","op":"nav","keys":"a\u0014","seed":["alpha","abc"]}
+{"id":"S-again","op":"nav","keys":"a\u0014\u0014","seed":["alpha","abc"]}
+{"id":"S-forward","op":"nav","keys":"a\u0014\u0019","seed":["alpha","abc"]}
+{"id":"S-miss","op":"nav","keys":"z\u0014","seed":["alpha","abc"]}
+{"id":"S-reverse","op":"nav","keys":"\u0012b","seed":["alpha","abc"]}
+{"id":"S-failed","op":"nav","keys":"\u0012z\u0005","seed":["alpha","abc"]}
+{"id":"S-exhaust","op":"nav","keys":"\u0012b\u0012\u0005","seed":["alpha","abc"]}
+{"id":"S-abort","op":"nav","keys":"\u0012b\u0007","seed":["alpha","abc"]}
+{"id":"S-cursor","op":"nav","keys":"\u0012b\u0006","seed":["alpha","abc"]}
+{"id":"S-lines","op":"nav","keys":"\u0010","seed":["a\nb"]}
+{"id":"S-substr","op":"find","keys":"a","seed":["abc","aaa"]}
+{"id":"S-anchor","op":"prefix","keys":"a","seed":["abc","xa"]}
+{"id":"S-pos","op":"pos","keys":"b","seed":["abc","xa"],"options":{"POS":0,"DIR":1}}
+{"id":"S-dupe","op":"nav","keys":"\u0010\u0010","seed":["a","b","b"]}
+{"id":"L-plain","op":"load","keys":"\u0010","file":"one\ntwo\n"}
+{"id":"L-empty","op":"load","keys":"\u0010","file":""}
+{"id":"L-missing","op":"load","keys":"\u0010"}
+{"id":"L-crlf","op":"load","keys":"\u0010","file":"one\r\ntwo\r\n"}
+{"id":"L-partial","op":"load","keys":"\u0010","file":"a\nb"}
+{"id":"L-bare","op":"load","keys":"\u0010","file":"x"}
+{"id":"L-blank","op":"load","keys":"\u0010","file":"a\n\nb\n"}
+{"id":"L-crblank","op":"load","keys":"\u0010","file":"a\r\n\r\n"}
+{"id":"L-zero","op":"load","keys":"\u0010","options":{"LIMIT":0},"file":"a\nb\n"}
+{"id":"L-cap","op":"load","keys":"\u0010","options":{"LIMIT":1},"file":"a\nb\n"}
+{"id":"L-head","op":"load","keys":"\u0010","options":{"FROM":0,"TO":1},"file":"a\nb\nc\n"}
+{"id":"L-middle","op":"load","keys":"\u0010","options":{"FROM":1,"TO":2},"file":"a\nb\nc\n"}
+{"id":"L-skip","op":"load","keys":"\u0010","options":{"FROM":1},"file":"a\nb\n"}
+{"id":"L-beyond","op":"load","keys":"\u0010","options":{"FROM":3},"file":"a\nb\n"}
+{"id":"L-equal","op":"load","keys":"\u0010","options":{"FROM":1,"TO":1},"file":"a\nb\nc\n"}
+{"id":"L-inverted","op":"load","keys":"\u0010","options":{"FROM":2,"TO":1},"file":"a\nb\nc\nd\n"}
+{"id":"L-zeroend","op":"load","keys":"\u0010","options":{"FROM":0,"TO":0},"file":"a\nb\n"}
+{"id":"L-hole","op":"load","keys":"\u0010","options":{"FROM":1,"TO":2},"file":"\na\nb\n"}
+{"id":"L-tsrange","op":"load","keys":"\u0010","options":{"COMMENT":"#","FROM":1,"TO":2},"file":"#1\na\n#2\nb\n"}
+{"id":"L-tshead","op":"load","keys":"\u0010","options":{"COMMENT":"#","FROM":0,"TO":1},"file":"#1\na\n#2\nb\n"}
+{"id":"L-tszero","op":"load","keys":"\u0010","options":{"COMMENT":"#","FROM":0,"TO":0},"file":"#1\na\n"}
+{"id":"L-auto","op":"load","keys":"\u0010","file":"#1\na\n"}
+{"id":"L-late","op":"load","keys":"\u0010","file":"a\n#1\n"}
+{"id":"L-custom","op":"load","keys":"\u0010","options":{"COMMENT":"@"},"file":"@1\na\n"}
+{"id":"L-literal","op":"load","keys":"\u0010","options":{"COMMENT":"@"},"file":"#1\n"}
+{"id":"L-nondigit","op":"load","keys":"\u0010","options":{"COMMENT":"#"},"file":"#x\na\n"}
+{"id":"L-timestamp","op":"load","keys":"\u0010","options":{"COMMENT":"#","TIMES":1},"file":"#1\na\n#2\nb\n"}
+{"id":"L-newest","op":"load","keys":"\u0010","options":{"COMMENT":"#","TIMES":1},"file":"#1\n#2\nx\n"}
+{"id":"L-multi","op":"load","keys":"\u0010","options":{"COMMENT":"#","MULTI":1},"file":"#1\na\nb\n"}
+{"id":"L-continue","op":"load","keys":"\u0010","options":{"MULTI":1},"file":"a\nb\n"}
+{"id":"L-boundary","op":"load","keys":"\u0010","options":{"MULTI":1,"COMMENT":"#"},"file":"#1\na\n\nb\n#2\nc\n"}
+{"id":"L-prior","op":"load","keys":"\u0010","seed":["a"],"options":{"MULTI":1},"file":"b\n"}
+{"id":"L-auto-multi","op":"load","keys":"\u0010","options":{"WRITE_TIMES":1,"COMMENT":"#"},"file":"#1\na\nb\n"}
+{"id":"L-no-marker","op":"load","keys":"\u0010","options":{"WRITE_TIMES":1},"file":"a\nb\n"}
+{"id":"W-write","op":"write","keys":"new","seed":["old"],"file":"prior\n"}
+{"id":"W-write-time","op":"write","keys":"cmd","options":{"WRITE_TIMES":1,"COMMENT":"#","STAMP":"#42"}}
+{"id":"W-append","op":"append","keys":"cmd","seed":["skip"],"file":"old\n"}
+{"id":"W-missing","op":"append","keys":"cmd"}
+{"id":"W-raw","op":"append","keys":"x","file":"a"}
+{"id":"W-tail","op":"truncate","keys":"","file":"a\nb\n"}
+{"id":"W-crlf","op":"truncate","keys":"","file":"a\r\nb\r\n"}
+{"id":"W-blank","op":"truncate","keys":"","file":"a\n\n"}
+{"id":"W-partial","op":"truncate","keys":"","file":"a\nb"}
+{"id":"W-none","op":"truncate","keys":"","options":{"N":0},"file":"one\ntwo\n"}
+{"id":"H-roll","op":"stifle","keys":"c","seed":["a","b"],"options":{"N":2}}
+{"id":"H-trim","op":"stifle","keys":"","seed":["a","b","c"],"options":{"N":1}}
+{"id":"H-off","op":"stifle","keys":"b","seed":["a"],"options":{"N":0}}
+{"id":"H-negative","op":"stifle","keys":"","seed":["a"],"options":{"N":-1}}
+{"id":"H-restore","op":"stifle","keys":"b","seed":["a"],"options":{"N":1,"UNSTIFLE":1}}
+{"id":"H-drop","op":"stifle","keys":"q","options":{"N":0}}
+{"id":"T-valid","op":"time","keys":"x","options":{"COMMENT":"#","STAMP":"#123","TIMES":1}}
+{"id":"T-zero","op":"time","keys":"x","options":{"COMMENT":"#","STAMP":"#0","TIMES":1}}
+{"id":"T-unconfigured","op":"time","keys":"x","options":{"COMMENT":"","STAMP":"#12","TIMES":1}}
+{"id":"T-custom","op":"time","keys":"x","options":{"COMMENT":"@","STAMP":"@12","TIMES":1}}
+{"id":"T-ignored","op":"time","keys":"x","options":{"COMMENT":"@","STAMP":"#12","TIMES":1}}
+{"id":"T-suffix","op":"time","keys":"x","options":{"COMMENT":"#","STAMP":"#12x","TIMES":1}}
+{"id":"T-signed","op":"time","keys":"x","options":{"COMMENT":"#","STAMP":"#-12","TIMES":1}}
+{"id":"T-invalid","op":"time","keys":"x","options":{"COMMENT":"#","STAMP":"#x","TIMES":1}}
