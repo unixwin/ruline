@@ -544,6 +544,8 @@ impl Editor {
             && self.line_buffer.cursor() == initial_cursor
             && match command {
                 EditCommand::Delete
+                | EditCommand::DeleteWord
+                | EditCommand::DeleteHorizontalSpace
                 | EditCommand::Backspace
                 | EditCommand::KillLine
                 | EditCommand::CutFromStart

@@ -424,6 +424,8 @@ fn chain_kill_ring_cap_evicts_oldest() {
 // The next undo must undo the insertion, not consume an empty snapshot.
 #[rstest::rstest]
 #[case::delete_at_end(false, key(KeyCode::Delete))]
+#[case::delete_word_at_end(false, KeyEvent::new(KeyCode::Delete, KeyModifiers::CONTROL))]
+#[case::delete_absent_horizontal_space(false, alt('\\'))]
 #[case::kill_line_at_end(false, ctrl('k'))]
 #[case::kill_word_at_end(false, alt('d'))]
 #[case::upcase_at_end(false, alt('u'))]
