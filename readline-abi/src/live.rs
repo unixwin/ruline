@@ -13,7 +13,9 @@
 //!   the ABI keymap GNU would read it in (the emacs map, or the vi insertion
 //!   or movement map for the wrapped mode's state).  A key whose binding is
 //!   still GNU's default goes to the wrapped mode, which implements the
-//!   defaults natively; a key the application rebound becomes a host command
+//!   defaults natively. Blocking Emacs readline also routes default kills
+//!   and yanks through the ABI so they share the ring with C callers.
+//!   A key the application rebound becomes a host command
 //!   (a macro becomes replayed keys, and the argument and editing-mode
 //!   commands become the engine's own events).
 //! * [`AbiCommandHandler`] runs those host commands synchronously through
@@ -408,6 +410,10 @@ fn register_dispatch_keymap(map: Keymap) {
 struct DispatchTarget {
     map: usize,
     keys: Vec<u8>,
+    // The engine parses a batch before executing it. Carry the last
+    // intervening native command to the point of dispatch, so typeahead
+    // can't join two kills across an insert or invalidate an earlier pop.
+    previous_native: Option<Vec<u8>>,
 }
 
 impl DispatchTarget {
@@ -416,20 +422,39 @@ impl DispatchTarget {
         for byte in &self.keys {
             payload.push_str(&format!("{byte:02x}"));
         }
+        if let Some(previous) = &self.previous_native {
+            payload.push(':');
+            for byte in previous {
+                payload.push_str(&format!("{byte:02x}"));
+            }
+        }
         payload
     }
 
     fn decode(command: &str) -> Option<Self> {
         let (map, keys) = command.strip_prefix(DISPATCH_PREFIX)?.split_once(':')?;
         let map = usize::from_str_radix(map, 16).ok()?;
-        if !lock(&DISPATCH_KEYMAPS).contains(&map) || keys.is_empty() || keys.len() % 2 != 0 {
+        if !lock(&DISPATCH_KEYMAPS).contains(&map) {
             return None;
         }
-        let keys = (0..keys.len())
-            .step_by(2)
-            .map(|index| u8::from_str_radix(keys.get(index..index + 2)?, 16).ok())
-            .collect::<Option<Vec<u8>>>()?;
-        Some(DispatchTarget { map, keys })
+        let decode_keys = |s: &str| {
+            (0..s.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok())
+                .collect::<Option<Vec<u8>>>()
+        };
+        let (keys, previous_native) = match keys.split_once(':') {
+            Some((keys, previous)) => (keys, Some(decode_keys(previous)?)),
+            None => (keys, None),
+        };
+        if keys.is_empty() {
+            return None;
+        }
+        Some(DispatchTarget {
+            map,
+            keys: decode_keys(keys)?,
+            previous_native,
+        })
     }
 
     fn keymap(&self) -> Keymap {
@@ -472,7 +497,8 @@ pub enum CompletionRouting {
 /// wrapped vi mode's state.  The binding found is compared with the binding
 /// the same keys had when the keymaps were initialized:
 ///
-/// * unchanged — the key goes to the wrapped mode, which implements GNU's
+/// * unchanged — except for ABI-routed completion and blocking Emacs
+///   kill-ring commands, the key goes to the wrapped mode, which implements GNU's
 ///   default natively (and `rl_last_func` records the default command, as
 ///   GNU's dispatcher would);
 /// * a rebound function — an `ExecuteHostCommand` that [`AbiCommandHandler`]
@@ -493,6 +519,10 @@ pub struct AbiEditMode {
     inner: Box<dyn EditMode>,
     completion: CompletionRouting,
     pending: Option<PendingKeys>,
+    // Only blocking readline's Emacs editor uses the process-wide C ring.
+    // Embedded editors keep their own native bindings and clipboard.
+    abi_kills: bool,
+    previous_native: Option<Vec<u8>>,
 }
 
 /// A prefix of changed bindings held until the next key decides it.
@@ -517,6 +547,16 @@ impl AbiEditMode {
             inner,
             completion: CompletionRouting::default(),
             pending: None,
+            abi_kills: false,
+            previous_native: None,
+        }
+    }
+
+    fn blocking_emacs() -> Self {
+        Self {
+            abi_kills: true,
+            completion: CompletionRouting::Abi,
+            ..Self::new(Box::<Emacs>::default())
         }
     }
 
@@ -558,8 +598,13 @@ impl AbiEditMode {
                         if keymap::entries_equal(entry, default)
                 );
                 let completion = entry.r#type == ISFUNC && is_completion_command(entry.function);
+                if self.abi_kills && entry.r#type == ISFUNC && is_ring_command(entry.function) {
+                    return Route::Dispatch;
+                }
                 if unchanged && !(completion && self.completion_through_abi()) {
-                    note_native_command(entry);
+                    if !self.abi_kills {
+                        note_native_command(entry);
+                    }
                     return Route::Native;
                 }
                 if entry.r#type == ISMACR {
@@ -577,7 +622,8 @@ impl AbiEditMode {
                     pristine,
                     Some(KeyResolution::Prefix(default)) if keymap::keymaps_equal(child, default)
                 );
-                if unchanged {
+                // Resolve C-x DEL and C-x C-x here even in a pristine map.
+                if unchanged && !(self.abi_kills && keys == b"\x18") {
                     Route::Native
                 } else {
                     Route::Hold
@@ -619,11 +665,15 @@ impl EditMode for AbiEditMode {
             Event::Key(key) => key_bytes(key.code, key.modifiers),
             _ => None,
         };
+        let paste = matches!(event, Event::Paste(_));
         let Ok(raw) = ReedlineRawEvent::try_from(event) else {
             // Only a key release is refused, and the engine never passes one.
             return ReedlineEvent::None;
         };
         let Some(bytes) = bytes else {
+            if self.abi_kills && paste {
+                self.previous_native = Some(Vec::new());
+            }
             return self.release(Some(raw));
         };
 
@@ -646,14 +696,32 @@ impl EditMode for AbiEditMode {
         events.push(raw);
 
         match self.route(map as Keymap, &keys) {
-            Route::Native => self.deliver(events),
+            Route::Native => {
+                let event = self.deliver(events);
+                if self.abi_kills
+                    && !matches!(
+                        event,
+                        ReedlineEvent::DigitArgument(_)
+                            | ReedlineEvent::UniversalArgument
+                            | ReedlineEvent::Pending
+                    )
+                {
+                    self.previous_native = Some(keys);
+                }
+                event
+            }
             Route::Hold => {
                 self.pending = Some(PendingKeys { map, keys, events });
                 ReedlineEvent::Pending
             }
-            Route::Dispatch => {
-                ReedlineEvent::ExecuteHostCommand(DispatchTarget { map, keys }.encode())
-            }
+            Route::Dispatch => ReedlineEvent::ExecuteHostCommand(
+                DispatchTarget {
+                    map,
+                    keys,
+                    previous_native: self.previous_native.take(),
+                }
+                .encode(),
+            ),
             Route::Event(event) => event,
         }
     }
@@ -721,6 +789,30 @@ fn completion_hooks_installed() -> bool {
 
 fn address(function: Command) -> *mut c_void {
     function as *const () as *mut c_void
+}
+
+/// The default Emacs keys must use the same kill slots, mark and
+/// last-function gate as bound region commands and calls from plugins.
+fn is_ring_command(function: *mut c_void) -> bool {
+    use crate::editing as edit;
+    let commands: &[Command] = &[
+        edit::rl_kill_line,
+        edit::rl_backward_kill_line,
+        edit::rl_kill_full_line,
+        edit::rl_unix_line_discard,
+        edit::rl_kill_word,
+        edit::rl_backward_kill_word,
+        edit::rl_unix_word_rubout,
+        edit::rl_unix_filename_rubout,
+        edit::rl_kill_region,
+        edit::rl_copy_region_to_kill,
+        edit::rl_copy_forward_word,
+        edit::rl_copy_backward_word,
+        edit::rl_yank,
+        edit::rl_yank_pop,
+        edit::rl_exchange_point_and_mark,
+    ];
+    commands.iter().any(|command| address(*command) == function)
 }
 
 /// GNU's completion commands: with completion routed through the ABI these
@@ -878,6 +970,15 @@ pub fn run_command(invocation: &HostInvocation<'_>, line: &mut HostLine) -> Host
 
     let mark_given = sync_line_in(line);
     keymap::enter_dispatch_keymap(target.keymap());
+    if let Some(previous) = &target.previous_native {
+        crate::editing::break_kill_chain();
+        state::set_last_func(None);
+        if let KeyResolution::Binding { entry, .. } =
+            keymap::resolve_key_sequence(target.keymap(), previous)
+        {
+            note_native_command(entry);
+        }
+    }
     let macro_keys = dispatch(&target, invocation.count, invocation.explicit_count);
     sync_line_out(line, mark_given);
 
@@ -963,6 +1064,9 @@ fn call_bound_function(
 
     state::set_dispatching(1);
     terminal::add_state(terminal::RL_STATE_DISPATCHING);
+    // A plugin can call rl_kill_text directly, or do nothing to the
+    // ring. Apply GNU's generation check even outside command wrappers.
+    let generation = crate::editing::begin_command();
     {
         // GNU leaves output processing on while a bound function runs; the
         // editor's raw mode turned it off.
@@ -978,6 +1082,7 @@ fn call_bound_function(
     // GNU keeps `rl_last_func` for a prefix command, or when the command
     // left input pending for the next one.
     if state::pending_input() == 0 && !is_prefix_command(address(function)) {
+        crate::editing::end_command(generation, false);
         state::set_last_func(Some(function));
     }
     state::reset_argument();
@@ -1272,8 +1377,8 @@ pub(crate) fn remember_editing_mode(editor: &Reedline) {
 /// `rl_set_keyboard_input_timeout`'s interval — a hook that sets `rl_done`
 /// accepts the line.
 pub(crate) fn abi_editor() -> Reedline {
-    let emacs: Box<dyn EditMode> =
-        Box::new(AbiEditMode::new(Box::<Emacs>::default()).with_completion(CompletionRouting::Abi));
+    crate::editing::break_kill_chain();
+    let emacs: Box<dyn EditMode> = Box::new(AbiEditMode::blocking_emacs());
     let vi: Box<dyn EditMode> =
         Box::new(AbiEditMode::new(Box::<Vi>::default()).with_completion(CompletionRouting::Abi));
     let (active, standby) = if keymap::vi_mode() {
@@ -1388,6 +1493,7 @@ mod tests {
         let payload = DispatchTarget {
             map: map as usize,
             keys: vec![0x18, 0x15],
+            previous_native: Some(vec![0x00]),
         }
         .encode();
         assert!(is_dispatch_command(&payload));
@@ -1397,6 +1503,7 @@ mod tests {
         let target = DispatchTarget::decode(&payload).expect("registered keymap");
         assert_eq!(target.map, 0x1234);
         assert_eq!(target.keys, vec![0x18, 0x15]);
+        assert_eq!(target.previous_native, Some(vec![0x00]));
         assert!(DispatchTarget::decode("readline-abi/dispatch:1234:1").is_none());
         assert!(DispatchTarget::decode("readline-abi/dispatch:1234:").is_none());
         assert!(!is_dispatch_command("bind -x payload"));

@@ -268,6 +268,12 @@ fn record_kill() {
     ring.generation = ring.generation.wrapping_add(1);
 }
 
+/// A native editor command or a new read separates kills without
+/// discarding the slots or changing the current yank index.
+pub(crate) fn break_kill_chain() {
+    ring().generation = 0;
+}
+
 fn current_kill() -> Option<Vec<u8>> {
     let ring = ring();
     ring.items.get(ring.index).cloned()
