@@ -1285,7 +1285,8 @@ pub(crate) fn abi_editor() -> Reedline {
         .with_edit_mode(active)
         .with_additional_edit_mode(standby)
         .with_host_command_handler(Box::new(AbiCommandHandler::new()))
-        .with_history(history_snapshot());
+        .with_history(history_snapshot())
+        .with_history_entry_navigation(true);
 
     if event_hook().is_some() {
         let repaint = editor.repaint_signal();

@@ -259,6 +259,7 @@ pub struct Reedline {
     // History
     history: Box<dyn History>,
     history_cursor: HistoryCursor,
+    history_entry_navigation: bool,
     history_session_id: Option<HistorySessionId>,
     history_last_run: HistoryLastRun,
     history_exclusion_prefix: Option<String>,
@@ -1142,6 +1143,7 @@ impl Reedline {
                 hist_session_id,
             ),
             history_session_id: hist_session_id,
+            history_entry_navigation: false,
             history_last_run: HistoryLastRun::Empty,
             history_exclusion_prefix: None,
             history_save_error: None,
@@ -1529,6 +1531,16 @@ impl Reedline {
     #[must_use]
     pub fn with_history(mut self, history: Box<dyn History>) -> Self {
         self.history = history;
+        self
+    }
+
+    /// Make Up/Down traverse whole history entries, as in GNU Readline.
+    /// Each entry, including a duplicate, is one step. Recall places point at
+    /// the end of the entry. Typed text is saved for the return journey.
+    /// By default Up/Down move within multiline buffers and can search by prefix.
+    #[must_use]
+    pub fn with_history_entry_navigation(mut self, enabled: bool) -> Self {
+        self.history_entry_navigation = enabled;
         self
     }
 
@@ -4726,11 +4738,7 @@ impl Reedline {
         cursor.set_current(item);
         self.history_cursor = cursor;
         self.input_mode = InputMode::HistoryTraversal;
-        self.update_buffer_from_history();
-        self.editor.move_to_start(false);
-        self.editor.move_to_line_end(false);
-        self.editor.commit_cursor();
-        self.editor.settle_history_landing();
+        self.land_on_earlier_entry();
         Ok(EventStatus::Handled)
     }
 
@@ -4766,6 +4774,20 @@ impl Reedline {
             .for_each(|menu| menu.menu_event(MenuEvent::Deactivate));
     }
 
+    fn land_on_earlier_entry(&mut self) {
+        self.update_buffer_from_history();
+        if self.history_entry_navigation {
+            self.editor.move_to_end(false);
+        } else {
+            self.editor.move_to_start(false);
+            self.editor.move_to_line_end(false);
+        }
+        // Navigation moves outside the command path. Enforce the mode's
+        // rest policy here too (vi-normal cannot rest past the last char).
+        self.editor.commit_cursor();
+        self.editor.settle_history_landing();
+    }
+
     fn previous_history(&mut self) -> io::Result<()> {
         self.history_last_run.set_recalled(false);
         if self.input_mode != InputMode::HistoryTraversal {
@@ -4786,15 +4808,11 @@ impl Reedline {
 
         if !self.history_last_run.is_recalled() {
             // On `Err` the next press retries on the fresh cursor; no rollback.
+            self.history_cursor
+                .set_skip_duplicates(!self.history_entry_navigation);
             self.history_cursor.back(self.history.as_ref())?;
         }
-        self.update_buffer_from_history();
-        self.editor.move_to_start(false);
-        self.editor.move_to_line_end(false);
-        // History navigation positions the cursor outside the command path, so
-        // settle it under the rest policy (vi-normal must not rest past the line).
-        self.editor.commit_cursor();
-        self.editor.settle_history_landing();
+        self.land_on_earlier_entry();
         Ok(())
     }
 
@@ -4817,11 +4835,7 @@ impl Reedline {
         self.input_mode = InputMode::HistoryTraversal;
         // The jump lands on a stored entry, never on the recalled last run.
         self.history_last_run.set_recalled(false);
-        self.update_buffer_from_history();
-        self.editor.move_to_start(false);
-        self.editor.move_to_line_end(false);
-        self.editor.commit_cursor();
-        self.editor.settle_history_landing();
+        self.land_on_earlier_entry();
         Ok(EventStatus::Handled)
     }
 
@@ -4861,6 +4875,8 @@ impl Reedline {
             self.history_last_run.set_recalled(false);
         } else {
             let cursor_was_on_item = self.history_cursor.string_at_cursor().is_some();
+            self.history_cursor
+                .set_skip_duplicates(!self.history_entry_navigation);
             self.history_cursor.forward(self.history.as_ref())?;
 
             if cursor_was_on_item
@@ -4887,7 +4903,10 @@ impl Reedline {
     ///
     /// Enables either prefix search with output in the line buffer or simple traversal
     fn get_history_navigation_based_on_line_buffer(&self) -> HistoryNavigationQuery {
-        if self.editor.is_empty() || !self.editor.is_cursor_at_buffer_end() {
+        if self.history_entry_navigation
+            || self.editor.is_empty()
+            || !self.editor.is_cursor_at_buffer_end()
+        {
             // Perform bash-style basic up/down entry walking
             HistoryNavigationQuery::Normal(
                 // Hack: Tight coupling point to be able to restore previously typed input
@@ -5589,16 +5608,14 @@ impl Reedline {
         }
     }
 
-    /// Move the cursor up a line, or from the first line walk back into
-    /// history. Reports `Inapplicable` when there was nowhere to go: the
+    /// Move up a line or walk back into history at the top of the buffer.
+    /// Whole-entry navigation always walks history. Reports `Inapplicable` when there was nowhere to go: the
     /// cursor on the first line and history already at its oldest entry, or
     /// empty. An honest report is what lets a binding built on
     /// [`ReedlineEvent::UntilFound`] fall through to its next event, as
     /// `Left` and `Right` already do at the edges of the line.
     fn up_command(&mut self) -> io::Result<EventStatus> {
-        // If we're at the top, then:
-        if self.editor.is_cursor_at_first_line() {
-            // If we're at the top, move to previous history
+        if self.history_entry_navigation || self.editor.is_cursor_at_first_line() {
             self.walk_and_report(Self::previous_history)
         } else {
             // Through `apply_edit_commands` so the cursor settles under the mode's
@@ -5615,9 +5632,7 @@ impl Reedline {
     /// on the last line of the line being typed, with nothing newer below it.
     /// See [`up_command`](Self::up_command).
     fn down_command(&mut self) -> io::Result<EventStatus> {
-        // If we're at the bottom, then:
-        if self.editor.is_cursor_at_last_line() {
-            // If we're at the bottom, move to next history
+        if self.history_entry_navigation || self.editor.is_cursor_at_last_line() {
             self.walk_and_report(Self::next_history)
         } else {
             // See `up_command`: settle under the rest policy via the commit boundary.
@@ -5627,18 +5642,18 @@ impl Reedline {
         }
     }
 
-    /// Run a history walk and report whether it moved anything: the buffer's
-    /// text, or the cursor within it. The walk itself says nothing, since at
-    /// either end of history it is a no-op by design, so the answer is read
-    /// off the editor before and after.
+    /// Compare the buffer and cursor before and after the walk. In whole-entry
+    /// mode adjacent duplicates also count as distinct history positions.
     fn walk_and_report(
         &mut self,
         walk: fn(&mut Self) -> io::Result<()>,
     ) -> io::Result<EventStatus> {
+        let entry_before = self.history_recall_pos;
         let text_before = self.editor.get_buffer().to_string();
         let cursor_before = self.editor.insertion_point();
         walk(self)?;
-        let unmoved = self.editor.get_buffer() == text_before
+        let unmoved = (!self.history_entry_navigation || self.history_recall_pos == entry_before)
+            && self.editor.get_buffer() == text_before
             && self.editor.insertion_point() == cursor_before;
         Ok(if unmoved {
             EventStatus::Inapplicable
@@ -12570,6 +12585,33 @@ mod tests {
                 .unwrap();
         }
         reedline
+    }
+
+    #[test]
+    fn whole_entry_navigation_keeps_duplicate_steps_and_the_draft() {
+        let mut editor = Reedline::create().with_history_entry_navigation(true);
+        for line in ["older", "a\nb", "a\nb"] {
+            editor
+                .history
+                .save(HistoryItem::from_command_line(line))
+                .unwrap();
+        }
+        editor.run_edit_commands(&[EditCommand::InsertString("draft".into())]);
+        for expected in ["a\nb", "a\nb", "older"] {
+            assert!(matches!(
+                send(&mut editor, ReedlineEvent::Up),
+                EventStatus::Handled
+            ));
+            assert_eq!(editor.current_buffer_contents(), expected);
+            assert_eq!(editor.current_insertion_point(), expected.len());
+        }
+        for expected in ["a\nb", "a\nb", "draft"] {
+            assert!(matches!(
+                send(&mut editor, ReedlineEvent::Down),
+                EventStatus::Handled
+            ));
+            assert_eq!(editor.current_buffer_contents(), expected);
+        }
     }
 
     #[test]

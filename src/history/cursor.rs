@@ -26,6 +26,10 @@ impl HistoryCursor {
         }
     }
 
+    pub(crate) fn set_skip_duplicates(&mut self, skip: bool) {
+        self.skip_dupes = skip;
+    }
+
     /// This moves the cursor backwards respecting the navigation query that is set
     /// - Results in a no-op if the cursor is at the initial point
     pub fn back(&mut self, history: &dyn History) -> Result<()> {
