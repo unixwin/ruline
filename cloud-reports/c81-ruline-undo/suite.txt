@@ -1,0 +1,170 @@
+Workspace test summaries from cargo test --locked --workspace --no-fail-fast [--all-features] -- --test-threads=1
+main = 6ac3769e0f0cb8d34d3a477cdc0e51bc0f0b726c
+fix  = 50a4b97e42e0496c461c2aab41dd97eaf855852f
+
+default, TERM=xterm-256color, NO_COLOR unset
+
+main
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2638 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.77s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.60s
+TOTAL 2795 passed 0 failed 7 ignored
+
+fix
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2650 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.88s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.72s
+TOTAL 2807 passed 0 failed 7 ignored
+
+Failure sets identical
+
+New named tests 12
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_1
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_2
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_3
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_4
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_5
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_6
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_7
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_8
+engine::core_editing_flows::readline_undo_coalesces_at_the_exposed_insert_end
+engine::core_editing_flows::readline_undo_counts_exhaustion_within_one_input_batch
+engine::core_editing_flows::readline_undo_counts_insert_bytes_and_never_extends_with_a_multibyte_char
+engine::core_editing_flows::readline_yank_pop_undo_walks_insert_then_delete
+
+--all-features, TERM=xterm-256color, NO_COLOR unset
+
+main
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2669 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.90s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.10s
+TOTAL 2826 passed 0 failed 7 ignored
+
+fix
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2681 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.97s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.34s
+TOTAL 2838 passed 0 failed 7 ignored
+
+Failure sets identical
+
+New named tests 12
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_1
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_2
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_3
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_4
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_5
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_6
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_7
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_8
+engine::core_editing_flows::readline_undo_coalesces_at_the_exposed_insert_end
+engine::core_editing_flows::readline_undo_counts_exhaustion_within_one_input_batch
+engine::core_editing_flows::readline_undo_counts_insert_bytes_and_never_extends_with_a_multibyte_char
+engine::core_editing_flows::readline_yank_pop_undo_walks_insert_then_delete
+
+default, TERM=dumb, NO_COLOR=1
+
+main
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: FAILED. 2628 passed; 10 failed; 7 ignored; 0 measured; 0 filtered out; finished in 1.21s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.87s
+TOTAL 2785 passed 10 failed 7 ignored
+
+fix
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: FAILED. 2640 passed; 10 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.40s
+TOTAL 2797 passed 10 failed 7 ignored
+
+Failure sets identical
+engine::tests::a_hint_keeps_its_sgr_only_while_coloring_is_on
+engine::tests::resize_event_repaint_redraws_only_the_last_prompt_line
+painting::painter::tests::crossterm_defaults_were_the_bright_palette_entries
+painting::painter::tests::resize_frame_moves_up_from_the_cursor_to_the_region_row
+painting::painter::tests::resize_frame_paints_once_when_the_flushed_console_agrees
+painting::painter::tests::resize_frame_redraws_only_the_last_prompt_line
+painting::painter::tests::resize_frame_repaints_at_the_post_flush_size_when_the_console_moved
+painting::painter::tests::test_growth_follows_a_cursor_below_the_cached_anchor
+painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_1_under_reported
+painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_2_unreported
+
+New named tests 12
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_1
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_2
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_3
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_4
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_5
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_6
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_7
+core_editor::editor::test::readline_undo_restores_point_after_inverse::case_8
+engine::core_editing_flows::readline_undo_coalesces_at_the_exposed_insert_end
+engine::core_editing_flows::readline_undo_counts_exhaustion_within_one_input_batch
+engine::core_editing_flows::readline_undo_counts_insert_bytes_and_never_extends_with_a_multibyte_char
+engine::core_editing_flows::readline_yank_pop_undo_walks_insert_then_delete
+
+main
+readline ABI smoke test: OK
+headers:       440 declared symbols
+library:       440 exported ABI symbols
+symbol audit: OK
+conformance: PASS (567 oracle lines match GNU readline)
+fix
+readline ABI smoke test: OK
+headers:       440 declared symbols
+library:       440 exported ABI symbols
+symbol audit: OK
+conformance: PASS (567 oracle lines match GNU readline)
