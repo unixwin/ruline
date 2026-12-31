@@ -4452,9 +4452,9 @@ impl Reedline {
         count: i32,
         explicit_count: bool,
     ) -> io::Result<EventStatus> {
-        if self.host_command_handler.is_none() {
+        let Some(handler) = self.host_command_handler.as_mut() else {
             return Ok(self.suspend_for_host_command(command));
-        }
+        };
         let before = HostLine {
             buffer: self.editor.get_buffer().to_string(),
             insertion_point: self.editor.insertion_point(),
@@ -4462,18 +4462,24 @@ impl Reedline {
             on_new_line: false,
             replay: Vec::new(),
         };
-        // Where the prompt sits before the command can print: the capture
-        // `open_editor` takes before it hands the tty to the editor.
-        let suspended_state = self.painter.state_before_suspension();
         let mut line = before.clone();
         let invocation = HostInvocation {
             command: &command,
             count,
             explicit_count,
         };
-        let status = match self.host_command_handler.as_mut() {
-            Some(handler) => handler.run(&invocation, &mut line),
-            None => HostCommandStatus::Declined,
+        let mut suspended_state = None;
+        let status = if let Some(undo_point) = handler.try_edit(&invocation, &mut line) {
+            if before.buffer != line.buffer && undo_point != before.insertion_point {
+                let point = crate::host_command::floor_char_boundary(&before.buffer, undo_point);
+                self.editor.line_buffer_mut().set_insertion_point(point);
+                self.editor.update_undo_state(UndoBehavior::MoveCursor);
+            }
+            HostCommandStatus::Continue
+        } else {
+            // Only a command that can print needs the prompt location.
+            suspended_state = Some(self.painter.state_before_suspension());
+            handler.run(&invocation, &mut line)
         };
         if status == HostCommandStatus::Declined {
             return Ok(self.suspend_for_host_command(command));
@@ -4491,7 +4497,7 @@ impl Reedline {
             self.painter.invalidate_prompt_start_row();
             let _ = self
                 .painter
-                .initialize_prompt_position(Some(&suspended_state));
+                .initialize_prompt_position(suspended_state.as_ref());
         }
         if !line.replay.is_empty() {
             // `rl_execute_next`/`rl_stuff_char`: the keys are input, read
@@ -8024,6 +8030,34 @@ mod tests {
             "abc def",
             "one undo step reverts the command"
         );
+    }
+
+    #[test]
+    fn undo_of_host_forward_kill_lands_after_the_restored_text() {
+        struct Kill;
+        impl HostCommandHandler for Kill {
+            fn try_edit(&mut self, _: &HostInvocation<'_>, line: &mut HostLine) -> Option<usize> {
+                line.buffer.replace_range(0..2, "");
+                Some(2)
+            }
+
+            fn run(&mut self, _: &HostInvocation<'_>, _: &mut HostLine) -> HostCommandStatus {
+                panic!("line edit already handled")
+            }
+        }
+        let mut rl = seam_engine(emacs_with(
+            KeyModifiers::ALT,
+            KeyCode::Char('d'),
+            ReedlineEvent::ExecuteHostCommand("kill".into()),
+        ))
+        .with_host_command_handler(Box::new(Kill));
+        drive(&mut rl, &text_keys("é b"));
+        drive(&mut rl, &[ctrl('a'), alt('d')]);
+        assert_eq!(rl.editor.get_buffer(), " b");
+        assert_eq!(rl.editor.insertion_point(), 0);
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), "é b");
+        assert_eq!(rl.editor.insertion_point(), 2);
     }
 
     #[test]

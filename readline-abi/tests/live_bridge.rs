@@ -619,6 +619,41 @@ fn multibyte_and_invalid_text_cross_the_boundary() {
 }
 
 #[test]
+fn region_and_yank_share_the_line_edit_path_but_plugins_do_not() {
+    let _lock = lock();
+    let _kill = Rebind::function("\\C-t", Some(rl_kill_region), standard_map());
+    let _yank = Rebind::function("\\C-o", Some(rl_yank), standard_map());
+    let _plugin = Rebind::function("\\C-k", Some(accept_line_now), standard_map());
+    let mut handler = AbiCommandHandler::new();
+    let mut mode = emacs();
+    let mut edit = |key, line: &mut HostLine| {
+        let command = payload(mode.parse_event(ctrl(key)));
+        let invocation = HostInvocation {
+            command: &command,
+            count: 1,
+            explicit_count: false,
+        };
+        handler.try_edit(&invocation, line)
+    };
+    let mut line = HostLine {
+        buffer: "xéy".into(),
+        insertion_point: 1,
+        mark: Some(3),
+        ..HostLine::default()
+    };
+    assert_eq!(edit('t', &mut line), Some(3));
+    assert_eq!(line.buffer, "xy");
+    assert_eq!(line.insertion_point, 1);
+    assert_eq!(edit('o', &mut line), Some(1));
+    assert_eq!(line.buffer, "xéy");
+    assert_eq!(line.insertion_point, 3);
+    assert_eq!(line.mark, Some(1));
+    let calls = CALLS.load(Ordering::SeqCst);
+    assert_eq!(edit('k', &mut line), None);
+    assert_eq!(CALLS.load(Ordering::SeqCst), calls);
+}
+
+#[test]
 fn foreign_and_forged_payloads_are_declined() {
     let _lock = lock();
     let (status, line) = run("bind -x payload", "keep", 4);

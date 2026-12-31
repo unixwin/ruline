@@ -925,6 +925,31 @@ impl AbiCommandHandler {
 }
 
 impl HostCommandHandler for AbiCommandHandler {
+    fn try_edit(&mut self, invocation: &HostInvocation<'_>, line: &mut HostLine) -> Option<usize> {
+        let target = DispatchTarget::decode(invocation.command)?;
+        let KeyResolution::Binding { entry, .. } =
+            keymap::resolve_key_sequence(target.keymap(), &target.keys)
+        else {
+            return None;
+        };
+        // Check the actual binding. A plugin on the same key could print
+        // or accept the line and needs the normal host-command path.
+        if entry.r#type != ISFUNC || !is_ring_command(entry.function) {
+            return None;
+        }
+        let point = line.insertion_point;
+        let len = line.buffer.len();
+        let status = run_dispatch(&target, invocation, line);
+        debug_assert_eq!(status, HostCommandStatus::Continue);
+        // GNU rl_do_undo (undo.c, UNDO_DELETE) reinserts at the cut's
+        // start, leaving point at its far end even for a forward kill.
+        Some(if line.buffer.len() < len {
+            line.insertion_point + (len - line.buffer.len())
+        } else {
+            point
+        })
+    }
+
     fn run(&mut self, invocation: &HostInvocation<'_>, line: &mut HostLine) -> HostCommandStatus {
         if is_dispatch_command(invocation.command) {
             return run_command(invocation, line);
@@ -962,6 +987,14 @@ pub fn run_command(invocation: &HostInvocation<'_>, line: &mut HostLine) -> Host
     let Some(target) = DispatchTarget::decode(invocation.command) else {
         return HostCommandStatus::Declined;
     };
+    run_dispatch(&target, invocation, line)
+}
+
+fn run_dispatch(
+    target: &DispatchTarget,
+    invocation: &HostInvocation<'_>,
+    line: &mut HostLine,
+) -> HostCommandStatus {
     let _live = LiveScope::enter();
     // Requests left over from ABI calls outside any command do not belong
     // to this one.
@@ -979,7 +1012,7 @@ pub fn run_command(invocation: &HostInvocation<'_>, line: &mut HostLine) -> Host
             note_native_command(entry);
         }
     }
-    let macro_keys = dispatch(&target, invocation.count, invocation.explicit_count);
+    let macro_keys = dispatch(target, invocation.count, invocation.explicit_count);
     sync_line_out(line, mark_given);
 
     line.on_new_line |= take_on_new_line();

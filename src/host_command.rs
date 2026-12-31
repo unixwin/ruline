@@ -36,6 +36,20 @@ use crate::KeyCombination;
 /// engine applies the edited [`HostLine`] as one undoable change and
 /// repaints.
 pub trait HostCommandHandler: Send {
+    /// Optionally handle a line edit that can neither move the terminal
+    /// cursor nor end the read. This skips the terminal position query
+    /// made before a command that might print. Return the byte offset
+    /// in the original text where undo should leave the caret.
+    ///
+    /// Return `None` without changing anything to use [`run`](Self::run).
+    fn try_edit(
+        &mut self,
+        _invocation: &HostInvocation<'_>,
+        _line: &mut HostLine,
+    ) -> Option<usize> {
+        None
+    }
+
     /// Run `invocation` against `line`, editing it in place.
     ///
     /// Return [`HostCommandStatus::Declined`] for a payload this handler
