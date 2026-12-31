@@ -411,12 +411,7 @@ fn history_comment() -> u8 {
     }
 }
 
-fn set_history_comment(value: u8) {
-    unsafe { ptr::addr_of_mut!(history_comment_char).write(value as c_char) };
-}
-
-fn initial_timestamp() -> Vec<u8> {
-    let comment = history_comment();
+fn initial_timestamp(comment: u8) -> Vec<u8> {
     if comment == 0 {
         return Vec::new();
     }
@@ -427,40 +422,40 @@ fn initial_timestamp() -> Vec<u8> {
     format!("{}{seconds}", comment as char).into_bytes()
 }
 
-fn timestamp_for_new_entry() -> Vec<u8> {
-    initial_timestamp()
-}
-
-fn push_entry(
-    state: &mut HistoryState,
-    line: &[u8],
-    timestamp: Option<&[u8]>,
-    data: *mut c_void,
-) -> bool {
+fn push_entry(state: &mut HistoryState, line: &[u8], timestamp: Option<&[u8]>, comment: u8) {
     let stifled = HISTORY_STIFLED.load(Ordering::Relaxed);
     let max = history_max_entries_value();
 
     if stifled && max <= 0 {
-        return false;
+        return;
     }
     if stifled && state.entries.len() as c_int >= max {
         state.entries.remove(0);
         increment_history_base(1);
     }
 
-    let generated = timestamp_for_new_entry();
-    let timestamp = timestamp.unwrap_or(generated.as_slice());
-    let Some(entry) = Entry::new(line, timestamp, data) else {
-        return false;
+    let generated;
+    let timestamp = match timestamp {
+        Some(value) => value,
+        None => {
+            generated = initial_timestamp(comment);
+            &generated
+        }
+    };
+    let Some(entry) = Entry::new(line, timestamp, ptr::null_mut()) else {
+        return;
     };
     state.entries.push(entry);
     state.rebuild_list();
     set_history_length_from_store(state);
-    true
 }
 
 fn is_timestamp_line(line: &[u8]) -> bool {
-    line.first() == Some(&b'#') && line.get(1).is_some_and(u8::is_ascii_digit)
+    timestamp_with_marker(line, b'#')
+}
+
+fn timestamp_with_marker(line: &[u8], marker: u8) -> bool {
+    marker != 0 && line.first() == Some(&marker) && line.get(1).is_some_and(u8::is_ascii_digit)
 }
 
 fn strip_line_ending(mut line: &[u8]) -> &[u8] {
@@ -525,7 +520,7 @@ pub unsafe extern "C" fn add_history(string: *const c_char) {
     }
     let line = c_str_bytes(string);
     let mut state = history();
-    push_entry(&mut state, line, None, ptr::null_mut());
+    push_entry(&mut state, line, None, history_comment());
 }
 
 #[no_mangle]
@@ -2098,6 +2093,27 @@ pub unsafe extern "C" fn history_expand(hstring: *const c_char, output: *mut *mu
     c_int::from(modified != 0)
 }
 
+// A timestamp starts a new entry. Without one, the first multiline
+// record continues the last entry, even across read_history calls.
+fn finish_multiline(state: &mut HistoryState, line: Vec<u8>, stamp: Option<&[u8]>, marker: u8) {
+    if stamp.is_none() {
+        if let Some(last) = state.entries.last_mut() {
+            let mut joined = c_str_bytes(last.handle.line).to_vec();
+            joined.push(b'\n');
+            joined.extend_from_slice(&line);
+            let replacement = duplicate_bytes(&joined);
+            if !replacement.is_null() {
+                // SAFETY: only the owned text changes. Preserve the handle,
+                // timestamp and caller's data, including any undo list.
+                unsafe { libc::free(last.handle.line.cast()) };
+                last.handle.line = replacement;
+            }
+            return;
+        }
+    }
+    push_entry(state, &line, stamp, marker);
+}
+
 fn read_history_impl(filename: *const c_char, from: c_int, to: c_int) -> c_int {
     let Some(path) = history_path(filename) else {
         return 0;
@@ -2107,43 +2123,68 @@ fn read_history_impl(filename: *const c_char, from: c_int, to: c_int) -> c_int {
         Err(error) => return errno_from(&error),
     };
 
+    // Only a leading timestamp can enable implicit '#' recognition.
+    // Keep that inference local: the caller's comment character also
+    // controls subsequent history expansion.
+    let marker = match history_comment() {
+        0 if is_timestamp_line(&data) => b'#',
+        configured => configured,
+    };
+    let multiline = unsafe {
+        if timestamp_with_marker(&data, marker) && history_write_timestamps != 0 {
+            history_multiline_entries = 1;
+        }
+        history_multiline_entries != 0
+    };
+
     let mut state = history();
-    let mut pending_timestamp: Option<Vec<u8>> = None;
-    let mut line_number = 0_i32;
-    let mut added = 0_i32;
-
-    for raw_line in data.split(|byte| *byte == b'\n') {
-        let line = strip_line_ending(raw_line);
-        if line.is_empty() {
-            continue;
-        }
-
-        let in_range =
-            (from <= 0 || line_number >= from) && (to < 0 || to < from || line_number <= to);
-        line_number += 1;
-
-        if is_timestamp_line(line) {
-            if history_comment() == 0 {
-                set_history_comment(b'#');
-            }
-            if in_range {
-                pending_timestamp = Some(line.to_vec());
+    let mut stamp = None;
+    let mut joined: Option<Vec<u8>> = None;
+    let mut consumed = 0_i32;
+    for record in data.split_inclusive(|&byte| byte == b'\n') {
+        // A writer can leave a partial last record. Wait for its LF.
+        let Some(line) = record.strip_suffix(b"\n") else {
+            break;
+        };
+        let line = strip_line_ending(line);
+        let timestamp = timestamp_with_marker(line, marker);
+        // Ranges and the exported counter advance on non-timestamp
+        // records, even when skipped, empty, joined or stifled away.
+        if consumed < from {
+            if !timestamp {
+                consumed += 1;
             }
             continue;
         }
-
-        if !in_range {
-            continue;
+        if timestamp {
+            if let Some(previous) = joined.take() {
+                finish_multiline(&mut state, previous, stamp, marker);
+            }
+            stamp = Some(line);
+        } else {
+            consumed = consumed.saturating_add(1);
+            if multiline {
+                if let Some(entry) = &mut joined {
+                    entry.push(b'\n');
+                    entry.extend_from_slice(line);
+                } else if stamp.is_none() || !line.is_empty() {
+                    joined = Some(line.to_vec());
+                }
+            } else if !line.is_empty() {
+                push_entry(&mut state, line, stamp.take(), marker);
+            }
         }
-
-        let timestamp = pending_timestamp.take();
-        if push_entry(&mut state, line, timestamp.as_deref(), ptr::null_mut()) {
-            added += 1;
+        // GNU checks the upper bound after examining the record. This
+        // matters for equal or reversed bounds and leading timestamps.
+        if to >= 0 && consumed >= to {
+            break;
         }
     }
-
+    if let Some(last) = joined {
+        finish_multiline(&mut state, last, stamp, marker);
+    }
     unsafe {
-        ptr::addr_of_mut!(history_lines_read_from_file).write(added);
+        ptr::addr_of_mut!(history_lines_read_from_file).write(consumed);
     }
     0
 }
