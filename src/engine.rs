@@ -8,7 +8,7 @@ use crate::{enums::ReedlineRawEvent, external_printer::ExternalOutput, CursorCon
 use {
     crate::{
         completion::{Completer, CompletionOrigin, CompletionStatus, DefaultCompleter},
-        core_editor::{EditCommandStatus, EditStack, Editor},
+        core_editor::{EditCommandStatus, Editor, UndoStack},
         edit_mode::{EditMode, Emacs},
         enums::{EventStatus, ReedlineEvent},
         highlighter::SimpleMatchHighlighter,
@@ -420,7 +420,7 @@ pub struct Reedline {
     // The stacks live for one `read_line` only: a fresh line starts
     // with an empty table, so a stack can never be installed on a
     // different line than the one it was saved from.
-    history_saved_stacks: HashMap<HistoryPosition, EditStack<LineBuffer>>,
+    history_saved_stacks: HashMap<HistoryPosition, UndoStack>,
 
     // `ReedlineEvent::OperateAndGetNext`'s cross-`read_line` intent
     // (GNU `saved_history_logical_offset`, misc.c:770-789): `Some(id)`
@@ -1345,6 +1345,15 @@ impl Reedline {
     #[must_use]
     pub fn with_paste_burst(mut self, hook: Arc<dyn crate::PasteBurstHook>) -> Self {
         self.paste_burst = Some(hook);
+        self
+    }
+
+    /// Use GNU Readline undo semantics in Emacs mode. In particular, undoing
+    /// a deletion leaves point after the restored text. Native snapshot undo
+    /// (the default) restores the cursor from before the deletion.
+    #[must_use]
+    pub fn with_readline_undo(mut self, enabled: bool) -> Self {
+        self.editor.set_readline_undo(enabled);
         self
     }
 

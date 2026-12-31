@@ -18,6 +18,26 @@ use std::cmp::{max, min};
 use std::ops::DerefMut;
 use std::ops::Range;
 
+/// The command that produced a snapshot can determine the cursor when
+/// walking back to its predecessor. Keep that information with the entry
+/// across cursor motion, redo and history traversal.
+#[derive(Clone, Default)]
+pub(crate) struct EditSnapshot {
+    line: LineBuffer,
+    undo_point: Option<usize>,
+}
+
+impl From<LineBuffer> for EditSnapshot {
+    fn from(line: LineBuffer) -> Self {
+        Self {
+            line,
+            undo_point: None,
+        }
+    }
+}
+
+pub(crate) type UndoStack = EditStack<EditSnapshot>;
+
 /// Stateful editor executing changes to the underlying [`LineBuffer`]
 ///
 /// In comparison to the state-less [`LineBuffer`] the [`Editor`] keeps track of
@@ -30,7 +50,8 @@ pub struct Editor {
     cut_buffer: LocalClipboard,
     #[cfg(feature = "system_clipboard")]
     system_clipboard: Box<dyn Clipboard>,
-    edit_stack: EditStack<LineBuffer>,
+    edit_stack: UndoStack,
+    readline_undo: bool,
     last_undo_behavior: UndoBehavior,
     /// Chars in the currently open insert undo entry — the run-length
     /// state GNU keeps in the `UNDO_INSERT` entry itself (`end - start`,
@@ -107,6 +128,7 @@ impl Default for Editor {
             #[cfg(feature = "system_clipboard")]
             system_clipboard: get_system_clipboard(),
             edit_stack: EditStack::new(),
+            readline_undo: false,
             last_undo_behavior: UndoBehavior::CreateUndoPoint,
             insert_undo_run: 0,
             edit_mode: PromptEditMode::Default,
@@ -386,7 +408,7 @@ impl Editor {
             EditCommand::CapitalizeChar => self.line_buffer.capitalize_char(),
             EditCommand::SwapWords => self.line_buffer.swap_words(),
             EditCommand::SwapGraphemes => self.line_buffer.swap_graphemes(),
-            EditCommand::Undo => self.undo(),
+            EditCommand::Undo => status = self.undo(),
             EditCommand::Redo => self.redo(),
             EditCommand::RevertLine => status = self.undo_all(),
             EditCommand::CutRightUntil(c) => self.cut_right_until_char(*c, false, true),
@@ -534,15 +556,24 @@ impl Editor {
             return EditCommandStatus::Inapplicable;
         }
 
+        if self.readline_undo_enabled()
+            && initial_cursor.is_empty()
+            && matches!(command.edit_type(), EditType::EditText)
+        {
+            self.record_readline_edit(command, initial_cursor.head());
+            return status;
+        }
+
+        let previous = &self.edit_stack.current().line;
         let new_undo_behavior = match (command, command.edit_type()) {
             (_, EditType::MoveCursor { .. }) => UndoBehavior::MoveCursor,
             (EditCommand::InsertChar(c), EditType::EditText) => UndoBehavior::InsertCharacter(*c),
             (EditCommand::Delete, EditType::EditText) => {
-                let deleted_char = self.edit_stack.current().grapheme_right().chars().next();
+                let deleted_char = previous.grapheme_right().chars().next();
                 UndoBehavior::Delete(deleted_char)
             }
             (EditCommand::Backspace, EditType::EditText) => {
-                let deleted_char = self.edit_stack.current().grapheme_left().chars().next();
+                let deleted_char = previous.grapheme_left().chars().next();
                 UndoBehavior::Backspace(deleted_char)
             }
             (_, EditType::UndoRedo | EditType::NoOp) => UndoBehavior::NoOp,
@@ -1130,26 +1161,90 @@ impl Editor {
         self.move_head_to(self.line_buffer.find_current_line_end(), select);
     }
 
-    fn undo(&mut self) {
-        let val = self.edit_stack.undo();
-        self.line_buffer = val.clone();
+    pub(crate) fn set_readline_undo(&mut self, enabled: bool) {
+        self.readline_undo = enabled;
+    }
+
+    fn readline_undo_enabled(&self) -> bool {
+        self.readline_undo
+            && matches!(
+                self.edit_mode,
+                PromptEditMode::Emacs | PromptEditMode::Default
+            )
+    }
+
+    fn record_readline_edit(&mut self, command: &EditCommand, start: usize) {
+        use EditCommand as Cmd;
+        let before = &self.edit_stack.current().line;
+        let after = &self.line_buffer;
+        let point = after.insertion_point();
+
+        // GNU rl_do_undo (undo.c) reinserts a deletion. For a group, the
+        // first deletion in the group is the last one restored. Measure
+        // the end in the OLD line: case conversion may change byte length.
+        let restored_end = before.len().saturating_sub(after.len() - point);
+        let undo_point = match command {
+            Cmd::UppercaseWord | Cmd::LowercaseWord | Cmd::CapitalizeWord | Cmd::SwapWords => {
+                if point == start && !matches!(command, Cmd::SwapWords) {
+                    return; // rl_modifying skips empty spans, even at EOL
+                }
+                restored_end
+            }
+            Cmd::SwapGraphemes if start == before.len() => {
+                prev_grapheme_boundary(before.get_buffer(), start)
+            }
+            Cmd::Delete
+            | Cmd::RuboutOrDelete
+            | Cmd::DeleteHorizontalSpace
+            | Cmd::KillLine
+            | Cmd::CutWordRight
+            | Cmd::DeleteWord => {
+                if before.len() == after.len() {
+                    return; // a zero-width kill did not delete anything
+                }
+                restored_end
+            }
+            Cmd::InsertChar(c) => {
+                self.update_undo_state(UndoBehavior::InsertCharacter(*c));
+                return;
+            }
+            _ => start,
+        };
+        self.update_undo_state(UndoBehavior::CreateUndoPoint);
+        self.edit_stack.current_mut().undo_point = Some(undo_point);
+    }
+
+    fn undo(&mut self) -> EditCommandStatus {
+        if !self.edit_stack.can_undo() {
+            return EditCommandStatus::Inapplicable;
+        }
+        self.edit_stack.undo();
+        self.restore_undo();
+        EditCommandStatus::Applied
+    }
+
+    fn restore_undo(&mut self) {
+        self.line_buffer = self.edit_stack.current().line.clone();
+        if let Some(point) = self
+            .edit_stack
+            .next_redo()
+            .and_then(|entry| entry.undo_point)
+        {
+            self.line_buffer.set_cursor(Cursor::point(point));
+        }
     }
 
     fn redo(&mut self) {
-        let val = self.edit_stack.redo();
-        self.line_buffer = val.clone();
+        self.line_buffer = self.edit_stack.redo().line.clone();
     }
 
-    /// GNU `revert-line` (undo.c:331 `rl_revert_line`): undo every
-    /// change to the current line. Inapplicable (a silent `rl_ding`)
-    /// when the undo stack is empty — nothing reverts.
+    /// GNU revert-line ends at the same point as repeatedly undoing.
     fn undo_all(&mut self) -> EditCommandStatus {
-        if self.edit_stack.undo_all() {
-            self.line_buffer = self.edit_stack.current().clone();
-            EditCommandStatus::Applied
-        } else {
-            EditCommandStatus::Inapplicable
+        if !self.edit_stack.undo_all() {
+            return EditCommandStatus::Inapplicable;
         }
+        self.restore_undo();
+        EditCommandStatus::Applied
     }
 
     pub(crate) fn update_undo_state(&mut self, undo_behavior: UndoBehavior) {
@@ -1169,8 +1264,15 @@ impl Editor {
             // boundary to restart the stack at: undo and revert-line
             // stop at the recalled text and can never cross into the
             // line that was live before traversal (issue #53).
-            self.edit_stack.restart_at(self.line_buffer.clone());
+            self.edit_stack.restart_at(self.line_buffer.clone().into());
             self.last_undo_behavior = UndoBehavior::HistoryNavigation;
+            self.insert_undo_run = 0;
+            return;
+        }
+        if self.readline_undo_enabled() && matches!(undo_behavior, UndoBehavior::MoveCursor) {
+            // Motion must not pop the entry (or create one at the floor).
+            self.edit_stack.current_mut().line = self.line_buffer.clone();
+            self.last_undo_behavior = undo_behavior;
             self.insert_undo_run = 0;
             return;
         }
@@ -1188,7 +1290,7 @@ impl Editor {
         if !create_point {
             self.edit_stack.undo();
         }
-        self.edit_stack.insert(self.line_buffer.clone());
+        self.edit_stack.insert(self.line_buffer.clone().into());
         // Maintain the open insert entry's length: an insert that grouped
         // extends it, an insert that started a point opens a new entry of
         // one char, and every other behavior closes the run. A cursor move
@@ -1215,8 +1317,12 @@ impl Editor {
     /// can be reinstalled if traversal lands back on that line
     /// (issue #57 — GNU stores the line's `rl_undo_list` with the
     /// line on leaving it, misc.c `_rl_maybe_replace_line`).
-    pub(crate) fn edit_stack_snapshot(&self) -> EditStack<LineBuffer> {
-        self.edit_stack.clone()
+    pub(crate) fn edit_stack_snapshot(&self) -> UndoStack {
+        let mut stack = self.edit_stack.clone();
+        if self.readline_undo_enabled() {
+            stack.current_mut().line = self.line_buffer.clone();
+        }
+        stack
     }
 
     /// Land the buffer on an undo stack saved when traversal last
@@ -1227,8 +1333,8 @@ impl Editor {
     /// (misc.c:453). The undo bookkeeping settles the way a plain
     /// history landing settles it, so the next edit starts a fresh
     /// insert run on the installed list.
-    pub(crate) fn land_on_saved_stack(&mut self, mut stack: EditStack<LineBuffer>) {
-        self.line_buffer = stack.current().clone();
+    pub(crate) fn land_on_saved_stack(&mut self, stack: UndoStack) {
+        self.line_buffer = stack.current().line.clone();
         self.edit_stack = stack;
         // History navigation replaces the buffer outside the command
         // path, so normalize the cursor the way `set_buffer` does.
@@ -3728,6 +3834,36 @@ mod test {
 
     fn str_to_edit_commands(s: &str) -> Vec<EditCommand> {
         s.chars().map(EditCommand::InsertChar).collect()
+    }
+
+    #[rstest]
+    #[case("ab cd", 0, EditCommand::CutWordRight, 2)]
+    #[case("aé", 1, EditCommand::KillLine, 3)]
+    #[case("aé", 1, EditCommand::Delete, 3)]
+    #[case("a  b", 2, EditCommand::DeleteHorizontalSpace, 3)]
+    #[case("ﬀ x", 0, EditCommand::UppercaseWord, 3)]
+    #[case("WORD", 0, EditCommand::UppercaseWord, 4)]
+    #[case("aé", 3, EditCommand::SwapGraphemes, 1)]
+    #[case("one two", 4, EditCommand::SwapWords, 7)]
+    fn readline_undo_restores_point_after_inverse(
+        #[case] text: &str,
+        #[case] start: usize,
+        #[case] edit: EditCommand,
+        #[case] end: usize,
+    ) {
+        let mut editor = editor_with(text);
+        editor.set_readline_undo(true);
+        editor.run_edit_command(&EditCommand::MoveToPosition {
+            position: start,
+            select: false,
+        });
+        editor.run_edit_command(&edit);
+        let edited = editor.line_buffer().clone();
+        editor.run_edit_command(&EditCommand::Undo);
+        assert_eq!(editor.get_buffer(), text);
+        assert_eq!(editor.insertion_point(), end);
+        editor.run_edit_command(&EditCommand::Redo);
+        assert_eq!(editor.line_buffer(), &edited);
     }
 
     #[test]

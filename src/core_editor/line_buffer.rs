@@ -824,7 +824,7 @@ impl LineBuffer {
             .find(|c: char| !c.is_whitespace())
             .map(|offset| point + offset)
             .unwrap_or(buffer.len());
-        self.clear_range(left..right);
+        self.clear_range_safe(left..right);
     }
 
     /// Deletes one word to the right

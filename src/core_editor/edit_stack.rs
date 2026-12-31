@@ -25,6 +25,10 @@ impl<T> EditStack<T>
 where
     T: Default,
 {
+    pub(super) fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
     /// Go back one point in the undo stack. If present on first edit do nothing
     pub(super) fn undo(&mut self) -> &T {
         if let Some(prev) = self.undo.pop() {
@@ -57,6 +61,11 @@ where
             self.redo.push(cur);
         }
         true
+    }
+
+    /// The entry just walked back from after undo or undo_all.
+    pub(super) fn next_redo(&self) -> Option<&T> {
+        self.redo.last()
     }
 
     /// Go forward one point in the undo stack. If present on the last edit do nothing
@@ -102,8 +111,12 @@ where
     }
 
     /// Return the entry currently being pointed to
-    pub(super) fn current(&mut self) -> &T {
+    pub(super) fn current(&self) -> &T {
         &self.current
+    }
+
+    pub(super) fn current_mut(&mut self) -> &mut T {
+        &mut self.current
     }
 }
 
