@@ -8,11 +8,19 @@ from pathlib import Path
 from run import HERE, brief, compare, script
 
 
-def signature(row):
+def signature(row, run):
     before = row["line"].replace("|", "")
     g, r = row["gnu"], row["ruline"]
+    # Keep a nested Meta digit only when it actually selects a different
+    # GNU span from the plain digit. Otherwise a simple negative command
+    # could hide a second, independent argument parsing defect.
+    tokens = row["keys"].split()
+    nested = False
+    if tokens[0] == "M--" and tokens[1].startswith("M-") and tokens[1][2:].isdigit():
+        plain = " ".join([tokens[0], tokens[1][2:], *tokens[2:]])
+        nested = g["buffer"] != run(row["line"], plain)["gnu"]["buffer"]
     # Distinguish a digit inserted as text from a signed edit of existing text.
-    return (row["diff"], g["bells"], r["bells"], len(r["buffer"]) > len(before),
+    return (row["diff"], nested, g["bells"], r["bells"], len(r["buffer"]) > len(before),
             g["buffer"] == before, r["buffer"] == before)
 
 
@@ -56,7 +64,7 @@ def main():
         while True:
             candidates = sorted(smaller(line, keys), key=lambda pair: len(script(*pair)))
             for candidate in candidates:
-                if signature(run(*candidate)) == signature(original):
+                if signature(run(*candidate), run) == signature(original, run):
                     line, keys = candidate
                     break
             else:

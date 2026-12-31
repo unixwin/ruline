@@ -1,0 +1,48 @@
+{
+  "main": {
+    "passed": 2816,
+    "failed": 10,
+    "ignored": 7,
+    "failures": [
+      "engine::tests::a_hint_keeps_its_sgr_only_while_coloring_is_on",
+      "engine::tests::resize_event_repaint_redraws_only_the_last_prompt_line",
+      "painting::painter::tests::crossterm_defaults_were_the_bright_palette_entries",
+      "painting::painter::tests::resize_frame_moves_up_from_the_cursor_to_the_region_row",
+      "painting::painter::tests::resize_frame_paints_once_when_the_flushed_console_agrees",
+      "painting::painter::tests::resize_frame_redraws_only_the_last_prompt_line",
+      "painting::painter::tests::resize_frame_repaints_at_the_post_flush_size_when_the_console_moved",
+      "painting::painter::tests::test_growth_follows_a_cursor_below_the_cached_anchor",
+      "painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_1_under_reported",
+      "painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_2_unreported"
+    ]
+  },
+  "main-xterm": {
+    "passed": 2826,
+    "failed": 0,
+    "ignored": 7,
+    "failures": []
+  },
+  "final": {
+    "passed": 2839,
+    "failed": 10,
+    "ignored": 7,
+    "failures": [
+      "engine::tests::a_hint_keeps_its_sgr_only_while_coloring_is_on",
+      "engine::tests::resize_event_repaint_redraws_only_the_last_prompt_line",
+      "painting::painter::tests::crossterm_defaults_were_the_bright_palette_entries",
+      "painting::painter::tests::resize_frame_moves_up_from_the_cursor_to_the_region_row",
+      "painting::painter::tests::resize_frame_paints_once_when_the_flushed_console_agrees",
+      "painting::painter::tests::resize_frame_redraws_only_the_last_prompt_line",
+      "painting::painter::tests::resize_frame_repaints_at_the_post_flush_size_when_the_console_moved",
+      "painting::painter::tests::test_growth_follows_a_cursor_below_the_cached_anchor",
+      "painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_1_under_reported",
+      "painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_2_unreported"
+    ]
+  },
+  "final-xterm": {
+    "passed": 2849,
+    "failed": 0,
+    "ignored": 7,
+    "failures": []
+  }
+}
