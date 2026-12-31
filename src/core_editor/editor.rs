@@ -24,15 +24,20 @@ use std::ops::Range;
 #[derive(Clone, Default)]
 pub(crate) struct EditSnapshot {
     line: LineBuffer,
-    undo_point: Option<usize>,
+    change: Option<ReadlineChange>,
+}
+
+#[derive(Clone)]
+enum ReadlineChange {
+    /// A plain insertion can absorb a subsequent single byte at its end.
+    Insert(Range<usize>),
+    /// Point after undoing a deletion or a group of modifications.
+    Restore(usize),
 }
 
 impl From<LineBuffer> for EditSnapshot {
     fn from(line: LineBuffer) -> Self {
-        Self {
-            line,
-            undo_point: None,
-        }
+        Self { line, change: None }
     }
 }
 
@@ -53,10 +58,7 @@ pub struct Editor {
     edit_stack: UndoStack,
     readline_undo: bool,
     last_undo_behavior: UndoBehavior,
-    /// Chars in the currently open insert undo entry — the run-length
-    /// state GNU keeps in the `UNDO_INSERT` entry itself (`end - start`,
-    /// text.c:110) for its 20-char concatenation cap. Zero whenever the
-    /// last undo entry is not an insert run. A6-F03.
+    /// Character count for the native editor's consecutive insert cap.
     insert_undo_run: usize,
     edit_mode: PromptEditMode,
     /// Set when [`sync_edit_mode`](Self::sync_edit_mode) adopts a new rest
@@ -560,7 +562,9 @@ impl Editor {
             && initial_cursor.is_empty()
             && matches!(command.edit_type(), EditType::EditText)
         {
-            self.record_readline_edit(command, initial_cursor.head());
+            if status == EditCommandStatus::Applied {
+                self.record_readline_edit(command, initial_cursor.head());
+            }
             return status;
         }
 
@@ -1165,7 +1169,7 @@ impl Editor {
         self.readline_undo = enabled;
     }
 
-    fn readline_undo_enabled(&self) -> bool {
+    pub(crate) fn readline_undo_enabled(&self) -> bool {
         self.readline_undo
             && matches!(
                 self.edit_mode,
@@ -1184,12 +1188,13 @@ impl Editor {
         // the end in the OLD line: case conversion may change byte length.
         let restored_end = before.len().saturating_sub(after.len() - point);
         let undo_point = match command {
-            Cmd::UppercaseWord | Cmd::LowercaseWord | Cmd::CapitalizeWord | Cmd::SwapWords => {
-                if point == start && !matches!(command, Cmd::SwapWords) {
+            Cmd::UppercaseWord | Cmd::LowercaseWord | Cmd::CapitalizeWord => {
+                if point == start {
                     return; // rl_modifying skips empty spans, even at EOL
                 }
                 restored_end
             }
+            Cmd::SwapWords => restored_end,
             Cmd::SwapGraphemes if start == before.len() => {
                 prev_grapheme_boundary(before.get_buffer(), start)
             }
@@ -1204,19 +1209,46 @@ impl Editor {
                 }
                 restored_end
             }
-            Cmd::InsertChar(c) => {
-                self.update_undo_state(UndoBehavior::InsertCharacter(*c));
-                return;
-            }
+            Cmd::InsertChar(_) if !self.overwrite => return self.record_readline_insert(start),
+            Cmd::Yank => return self.record_readline_insert(start),
+            // Yank-pop already recorded the deletion of the old slot.
+            Cmd::YankPop => return self.record_readline_insert(before.insertion_point()),
             _ => start,
         };
+        self.push_readline_change(ReadlineChange::Restore(undo_point));
+    }
+
+    fn record_readline_insert(&mut self, start: usize) {
+        let top = self.edit_stack.current();
+        let bytes = self.line_buffer.len().saturating_sub(top.line.len());
+        if bytes == 0 {
+            return;
+        }
+        // rl_insert_text (text.c) looks at the exposed undo entry, including
+        // after movement or undo. Only the incoming insert must be one byte.
+        let mut range = start..start + bytes;
+        if let Some(ReadlineChange::Insert(open)) = &top.change {
+            if bytes == 1 && open.end == start && open.len() < 20 {
+                range.start = open.start;
+                self.edit_stack.undo();
+            }
+        }
+        self.push_readline_change(ReadlineChange::Insert(range));
+    }
+
+    fn push_readline_change(&mut self, change: ReadlineChange) {
         self.update_undo_state(UndoBehavior::CreateUndoPoint);
-        self.edit_stack.current_mut().undo_point = Some(undo_point);
+        self.edit_stack.current_mut().change = Some(change);
     }
 
     fn undo(&mut self) -> EditCommandStatus {
         if !self.edit_stack.can_undo() {
-            return EditCommandStatus::Inapplicable;
+            if self.readline_undo_enabled() {
+                return EditCommandStatus::Inapplicable;
+            }
+            // Native undo at the floor reapplies the current snapshot.
+            self.line_buffer = self.edit_stack.current().line.clone();
+            return EditCommandStatus::Applied;
         }
         self.edit_stack.undo();
         self.restore_undo();
@@ -1225,13 +1257,16 @@ impl Editor {
 
     fn restore_undo(&mut self) {
         self.line_buffer = self.edit_stack.current().line.clone();
-        if let Some(point) = self
+        let change = self
             .edit_stack
             .next_redo()
-            .and_then(|entry| entry.undo_point)
-        {
-            self.line_buffer.set_cursor(Cursor::point(point));
-        }
+            .and_then(|entry| entry.change.as_ref());
+        let point = match change {
+            Some(ReadlineChange::Insert(span)) => span.start,
+            Some(ReadlineChange::Restore(point)) => *point,
+            None => return,
+        };
+        self.line_buffer.set_cursor(Cursor::point(point));
     }
 
     fn redo(&mut self) {
@@ -1276,10 +1311,8 @@ impl Editor {
             self.insert_undo_run = 0;
             return;
         }
-        // GNU's insert cap (text.c:110): a single-char insert concatenates
-        // into the open UNDO_INSERT entry only while that entry holds
-        // fewer than 20 chars — at 20 the entry closes and this insert
-        // starts a fresh one, however the pairwise predicate votes.
+        // Native grouping counts consecutive typed characters. Readline
+        // uses the byte range on the entry (record_readline_insert).
         let insert_cap_reached = matches!(undo_behavior, UndoBehavior::InsertCharacter(_))
             && matches!(self.last_undo_behavior, UndoBehavior::InsertCharacter(_))
             && self.insert_undo_run >= 20;
@@ -1293,10 +1326,7 @@ impl Editor {
         self.edit_stack.insert(self.line_buffer.clone().into());
         // Maintain the open insert entry's length: an insert that grouped
         // extends it, an insert that started a point opens a new entry of
-        // one char, and every other behavior closes the run. A cursor move
-        // closes it too — GNU additionally requires the insert to land
-        // exactly at the open entry's end (`rl_undo_list->end == rl_point`,
-        // text.c:109), which a bare move already breaks in practice.
+        // one char, and every other behavior closes the run.
         self.insert_undo_run = match undo_behavior {
             UndoBehavior::InsertCharacter(_) => {
                 if matches!(self.last_undo_behavior, UndoBehavior::InsertCharacter(_))
@@ -2108,6 +2138,10 @@ impl Editor {
         self.cut_buffer.rotate_kill_index();
         self.line_buffer.clear_range_safe(start..point);
         self.line_buffer.set_insertion_point(start);
+        if self.readline_undo_enabled() {
+            // rl_yank_pop (kill.c) deletes and re-yanks without grouping.
+            self.push_readline_change(ReadlineChange::Restore(point));
+        }
         if let Some((next, _)) = self.cut_buffer.yank_entry() {
             self.line_buffer.insert_str(&next);
         }

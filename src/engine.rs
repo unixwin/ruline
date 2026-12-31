@@ -80,6 +80,12 @@ const DEFAULT_POLL_INTERVAL: Duration = Duration::from_millis(100);
 /// `keyseq-timeout`.
 const DEFAULT_KEYSEQ_TIMEOUT: Duration = Duration::from_millis(500);
 
+/// A batch can apply an edit and still exhaust undo on later keys.
+struct EditBatch {
+    status: EditCommandStatus,
+    bells: usize,
+}
+
 /// Determines if inputs should be used to extend the regular line buffer,
 /// traverse the history in the standard prompt or edit the search string in the
 /// reverse search
@@ -1348,8 +1354,9 @@ impl Reedline {
         self
     }
 
-    /// Use GNU Readline undo semantics in Emacs mode. In particular, undoing
-    /// a deletion leaves point after the restored text. Native snapshot undo
+    /// Use GNU Readline undo semantics in Emacs mode, including byte-based
+    /// insertion grouping and an audible bell at the undo floor. Undoing a
+    /// deletion leaves point after the restored text. Native snapshot undo
     /// (the default) restores the cursor from before the deletion.
     #[must_use]
     pub fn with_readline_undo(mut self, enabled: bool) -> Self {
@@ -3696,7 +3703,7 @@ impl Reedline {
                 } else {
                     EditCommand::MoveRight { select: false }
                 };
-                Ok(self.run_edit_commands_with_status(&[command]).into())
+                Ok(self.run_edit_commands_with_status(&[command]).status.into())
             }
             ReedlineEvent::ToStart | ReedlineEvent::ToEnd => {
                 // Same class as above, mirroring the regular-mode
@@ -4205,7 +4212,10 @@ impl Reedline {
                     _ => commands,
                 };
 
-                let status = self.run_edit_commands_with_status(&commands);
+                let EditBatch { status, bells } = self.run_edit_commands_with_status(&commands);
+                for _ in 0..bells {
+                    self.painter.ring_bell()?;
+                }
 
                 // The mode machine may have staked parse-time state on
                 // this edit (vi's operator layer enters insert for
@@ -4325,7 +4335,7 @@ impl Reedline {
                 } else {
                     EditCommand::MoveRight { select: false }
                 };
-                Ok(self.run_edit_commands_with_status(&[command]).into())
+                Ok(self.run_edit_commands_with_status(&[command]).status.into())
             }
             ReedlineEvent::ToStart | ReedlineEvent::ToEnd => {
                 let initial_cursor = self.editor.line_buffer().cursor();
@@ -5460,17 +5470,19 @@ impl Reedline {
         self.run_edit_commands_with_status(commands);
     }
 
-    fn run_edit_commands_with_status(&mut self, commands: &[EditCommand]) -> EditCommandStatus {
-        let status = self.apply_edit_commands(commands);
-        if status == EditCommandStatus::Applied && self.input_mode == InputMode::HistoryTraversal {
+    fn run_edit_commands_with_status(&mut self, commands: &[EditCommand]) -> EditBatch {
+        let batch = self.apply_edit_commands(commands);
+        if batch.status == EditCommandStatus::Applied
+            && self.input_mode == InputMode::HistoryTraversal
+        {
             self.input_mode = InputMode::Regular;
         }
-        status
+        batch
     }
 
     /// [`run_edit_commands`](Self::run_edit_commands) without ending history
     /// traversal, for the engine's own line moves inside a recalled entry.
-    fn apply_edit_commands(&mut self, commands: &[EditCommand]) -> EditCommandStatus {
+    fn apply_edit_commands(&mut self, commands: &[EditCommand]) -> EditBatch {
         // Adopt the current edit mode's rest policy so these commands resolve
         // under it (e.g. block-caret selection geometry) — but *without*
         // committing the cursor first. A commit here would apply the policy's
@@ -5491,7 +5503,12 @@ impl Reedline {
             for command in commands {
                 match command.resolve_vi_marks(&self.vi_marks) {
                     Some(command) => resolved.push(command),
-                    None => return EditCommandStatus::Inapplicable,
+                    None => {
+                        return EditBatch {
+                            status: EditCommandStatus::Inapplicable,
+                            bells: 0,
+                        }
+                    }
                 }
             }
             return self.apply_edit_commands(&resolved);
@@ -5500,6 +5517,7 @@ impl Reedline {
         // Run every command, but report the edit as applied if any command applied.
         // This mirrors `Multiple`, where any handled event wins.
         let mut status = EditCommandStatus::Inapplicable;
+        let mut bells = 0;
 
         // The editor's kill-ring bookkeeping (`_rl_last_command_was_kill`,
         // `rl_last_func`) updates per command inside `run_edit_command`;
@@ -5519,10 +5537,14 @@ impl Reedline {
 
             if self.editor.run_edit_command(command) == EditCommandStatus::Applied {
                 status = EditCommandStatus::Applied;
+            } else if matches!(command, EditCommand::Undo | EditCommand::RevertLine)
+                && self.editor.readline_undo_enabled()
+            {
+                bells += 1;
             }
         }
 
-        status
+        EditBatch { status, bells }
     }
 
     fn auto_pair_command(&self, command: &EditCommand) -> Option<EditCommand> {
@@ -5615,6 +5637,7 @@ impl Reedline {
             // leaving a vi-normal caret past the last grapheme on a short line.
             Ok(self
                 .apply_edit_commands(&[EditCommand::MoveLineUp { select: false }])
+                .status
                 .into())
         }
     }
@@ -5632,6 +5655,7 @@ impl Reedline {
             // See `up_command`: settle under the rest policy via the commit boundary.
             Ok(self
                 .apply_edit_commands(&[EditCommand::MoveLineDown { select: false }])
+                .status
                 .into())
         }
     }
@@ -15429,6 +15453,67 @@ mod core_editing_flows {
         assert_eq!(rl.editor.get_buffer(), " beta gamma");
         rl.run_edit_commands(&[EditCommand::Redo]);
         assert_eq!(rl.editor.get_buffer(), " gamma");
+    }
+
+    #[test]
+    fn readline_undo_coalesces_at_the_exposed_insert_end() {
+        let mut rl = engine().with_readline_undo(true);
+        type_str(&mut rl, "ab");
+        drive(&mut rl, &[ctrl('b'), ctrl('f'), ch('c')]);
+        drive(&mut rl, &[ctrl('u'), ctrl('_'), ch('d')]);
+        assert_eq!(rl.editor.get_buffer(), "abcd");
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), "");
+        rl.run_edit_commands(&[EditCommand::Redo]);
+        assert_eq!(rl.editor.get_buffer(), "abcd");
+    }
+
+    #[test]
+    fn readline_undo_counts_insert_bytes_and_never_extends_with_a_multibyte_char() {
+        let mut rl = engine().with_readline_undo(true);
+        type_str(&mut rl, "xéabcdefghijklmnopqrs");
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), "xéabcdefghijklmnopqr");
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), "x");
+    }
+
+    #[test]
+    fn readline_yank_pop_undo_walks_insert_then_delete() {
+        let mut rl = engine().with_readline_undo(true);
+        type_str(&mut rl, "one");
+        drive(
+            &mut rl,
+            &[ctrl('u'), ch('2'), ctrl('u'), ctrl('y'), alt('y')],
+        );
+        assert_eq!(rl.editor.get_buffer(), "one");
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), "");
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), "2");
+        assert_eq!(rl.editor.insertion_point(), 1);
+        drive(&mut rl, &[ctrl('_')]);
+        assert_eq!(rl.editor.get_buffer(), "");
+    }
+
+    #[test]
+    fn readline_undo_counts_exhaustion_within_one_input_batch() {
+        let mut rl = engine().with_readline_undo(true);
+        rl.painter = Painter::new(W::capture());
+        rl.painter.force_prompt_anchored_for_test(0);
+        drive(
+            &mut rl,
+            &[ch('a'), ctrl('k'), ctrl('_'), ctrl('_'), ctrl('_')],
+        );
+        assert_eq!(rl.editor.get_buffer(), "");
+        assert_eq!(
+            rl.painter
+                .captured_for_test()
+                .iter()
+                .filter(|&&b| b == 7)
+                .count(),
+            2
+        );
     }
 
     #[test]

@@ -1834,6 +1834,11 @@ impl Painter {
         self.stdout.flush()
     }
 
+    pub(crate) fn ring_bell(&mut self) -> Result<()> {
+        self.stdout.write_all(b"\x07")?;
+        self.stdout.flush()
+    }
+
     /// Goes to the beginning of the next line
     ///
     /// Also works in raw mode
