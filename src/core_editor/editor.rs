@@ -147,6 +147,7 @@ impl Editor {
         count: i32,
     ) -> EditCommandStatus {
         let initial_cursor = self.line_buffer.cursor();
+        let mut case_span = None;
         let mut status = EditCommandStatus::Applied;
         // Set when an operator's motion turns out dead (a whole-line
         // target at the buffer edge): the command is cancelled below,
@@ -388,10 +389,14 @@ impl Editor {
             EditCommand::PasteAtSelectionEdge { direction, count } => {
                 self.paste_at_selection_edge(*direction, *count)
             }
-            EditCommand::UppercaseWord => self.line_buffer.change_case(WordCase::Upper, count),
-            EditCommand::LowercaseWord => self.line_buffer.change_case(WordCase::Lower, count),
+            EditCommand::UppercaseWord => {
+                case_span = Some(self.line_buffer.change_case(WordCase::Upper, count))
+            }
+            EditCommand::LowercaseWord => {
+                case_span = Some(self.line_buffer.change_case(WordCase::Lower, count))
+            }
             EditCommand::CapitalizeWord => {
-                self.line_buffer.change_case(WordCase::Capitalize, count)
+                case_span = Some(self.line_buffer.change_case(WordCase::Capitalize, count))
             }
             EditCommand::SwitchcaseChar => self.line_buffer.switchcase_char(),
             EditCommand::CapitalizeChar => self.line_buffer.capitalize_char(),
@@ -562,7 +567,34 @@ impl Editor {
             return EditCommandStatus::Inapplicable;
         }
 
+        // GNU undo leaves point after the restored text. For C-t this
+        // is after the dragged character in its original position. For
+        // word swaps and case changes it is the original right endpoint.
+        if self.edit_mode == PromptEditMode::Emacs {
+            let landing = match command {
+                EditCommand::SwapWords => Some(self.line_buffer.insertion_point()),
+                EditCommand::SwapGraphemes => {
+                    let old = self.edit_stack.current();
+                    Some(if initial_cursor.head() == old.len() {
+                        prev_grapheme_boundary(old.get_buffer(), old.len())
+                    } else {
+                        initial_cursor.head()
+                    })
+                }
+                _ => case_span
+                    .as_ref()
+                    .filter(|span| !span.is_empty())
+                    .map(|span| span.end),
+            };
+            if let Some(point) = landing {
+                let old = self.edit_stack.current_mut();
+                let point = super::ensure_grapheme_boundary_prev(old.get_buffer(), point);
+                old.set_cursor(Cursor::point(point));
+            }
+        }
+
         let new_undo_behavior = match (command, command.edit_type()) {
+            _ if case_span.as_ref().is_some_and(Range::is_empty) => UndoBehavior::NoOp,
             (_, EditType::MoveCursor { .. }) => UndoBehavior::MoveCursor,
             (EditCommand::InsertChar(c), EditType::EditText) => UndoBehavior::InsertCharacter(*c),
             (EditCommand::Delete, EditType::EditText) => {
@@ -1255,7 +1287,7 @@ impl Editor {
     /// (misc.c:453). The undo bookkeeping settles the way a plain
     /// history landing settles it, so the next edit starts a fresh
     /// insert run on the installed list.
-    pub(crate) fn land_on_saved_stack(&mut self, mut stack: EditStack<LineBuffer>) {
+    pub(crate) fn land_on_saved_stack(&mut self, stack: EditStack<LineBuffer>) {
         self.line_buffer = stack.current().clone();
         self.edit_stack = stack;
         // History navigation replaces the buffer outside the command

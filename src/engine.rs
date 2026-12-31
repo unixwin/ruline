@@ -8353,6 +8353,10 @@ mod tests {
     }
 
     #[rstest]
+    #[case("abc", 3, &[ctrl('t'), ctrl('_')], "abc", 2, 0)]
+    #[case("a b c", 1, &[alt('2'), alt('t'), ctrl('_')], "a b c", 5, 0)]
+    #[case("a b c", 0, &[alt('2'), alt('u'), ctrl('_')], "a b c", 3, 0)]
+    #[case("", 0, &[ch('a'), alt('u'), ctrl('_')], "", 0, 0)]
     #[case("aBc", 1, &[alt('-'), alt('u')], "ABc", 1, 0)]
     #[case("Éa", 2, &[alt('-'), alt('l')], "éa", 2, 0)]
     #[case("a.XX y", 0, &[alt('2'), alt('c')], "A.Xx y", 4, 0)]

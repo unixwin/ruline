@@ -102,8 +102,13 @@ where
     }
 
     /// Return the entry currently being pointed to
-    pub(super) fn current(&mut self) -> &T {
+    pub(super) fn current(&self) -> &T {
         &self.current
+    }
+
+    /// Adjust the cursor saved for the next undo without adding an entry.
+    pub(super) fn current_mut(&mut self) -> &mut T {
+        &mut self.current
     }
 }
 

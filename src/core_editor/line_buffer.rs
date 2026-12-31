@@ -613,7 +613,8 @@ impl LineBuffer {
 
     /// A negative count selects back to a word start and leaves the caret
     /// at the right edge of the converted span, including mid-word.
-    pub(super) fn change_case(&mut self, case: WordCase, count: i32) {
+    /// Return the original byte span for undo, before any length change.
+    pub(super) fn change_case(&mut self, case: WordCase, count: i32) -> Range<usize> {
         let point = self.insertion_point();
         let n = count.unsigned_abs() as usize;
         let (start, end) = if count < 0 {
@@ -645,6 +646,7 @@ impl LineBuffer {
         self.replace_range(start..end, &changed);
         // Case conversion can change byte length (A6-F04).
         self.set_head(start + changed.len());
+        start..end
     }
 
     fn next_word_end(&self, point: usize, count: usize) -> usize {
