@@ -673,6 +673,81 @@ fn chain_undo_stops_at_recall_boundary_after_typed_prefix() {
 // D. Reverse incremental search (C-r) chains
 // ---------------------------------------------------------------------
 
+/// Assert what is actually shown in the search frame, not the ordinary
+/// editor buffer (which is intentionally untouched until search finishes).
+fn expect_search_frame(rl: &mut Reedline, text: &str, column: u16) {
+    let prompt = DefaultPrompt::new(
+        crate::DefaultPromptSegment::Empty,
+        crate::DefaultPromptSegment::Empty,
+    );
+    rl.history_search_paint(&prompt).unwrap();
+    let mut vt = vt100::Parser::new(24, 100, 0);
+    vt.process(rl.painter.captured_for_test());
+    let (row, col) = vt.screen().cursor_position();
+    let frame = vt.screen().rows(0, 100).nth(row as usize).unwrap();
+    let label = frame
+        .strip_suffix(text)
+        .expect("search frame shows candidate");
+    assert_eq!(
+        col,
+        label.len() as u16 + column,
+        "visible cursor in {frame:?}"
+    );
+}
+
+fn search_frame_engine() -> Reedline {
+    let mut rl = new_rl();
+    rl.painter = Painter::new(W::capture());
+    rl.painter.force_prompt_anchored_for_test(0);
+    rl.painter.handle_resize(100, 24);
+    seed_history(&mut rl, &["echo red", "git log", "echo blue", "pwd"]);
+    rl
+}
+
+#[rstest::rstest]
+#[case('p', "pwd", 0)]
+#[case('b', "echo blue", 5)]
+#[case('l', "echo blue", 6)]
+#[case('g', "git log", 6)]
+#[case('e', "echo blue", 8)]
+fn chain_isearch_frame_tracks_match(#[case] query: char, #[case] line: &str, #[case] col: u16) {
+    let mut rl = search_frame_engine();
+    press(&mut rl, ctrl('r'));
+    press(&mut rl, ch(query));
+    expect_search_frame(&mut rl, line, col);
+}
+
+#[test]
+fn chain_isearch_frame_repeats_within_line_before_older_entry() {
+    let mut rl = search_frame_engine();
+    press(&mut rl, ctrl('r'));
+    press(&mut rl, ch('e'));
+    press(&mut rl, ctrl('r'));
+    expect_search_frame(&mut rl, "echo blue", 0);
+    press(&mut rl, ctrl('r'));
+    expect_search_frame(&mut rl, "echo red", 6);
+}
+
+#[test]
+fn chain_isearch_frame_retains_last_hit_after_failure() {
+    let mut rl = search_frame_engine();
+    press(&mut rl, ctrl('r'));
+    type_str(&mut rl, "pZ");
+    expect_search_frame(&mut rl, "pwd", 0);
+    press(&mut rl, ctrl('f'));
+    press(&mut rl, ch('X'));
+    expect(&rl, "edit from last good match", "pXwd", 2);
+}
+
+#[test]
+fn chain_isearch_frame_displays_draft_at_entry() {
+    let mut rl = search_frame_engine();
+    type_str(&mut rl, "draft");
+    press(&mut rl, ctrl('b'));
+    press(&mut rl, ctrl('r'));
+    expect_search_frame(&mut rl, "draft", 4);
+}
+
 #[test]
 fn chain_isearch_narrows_per_keystroke() {
     let mut rl = new_rl();
