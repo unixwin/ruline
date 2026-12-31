@@ -4,6 +4,7 @@ import argparse
 import base64
 import errno
 import functools
+import itertools
 import json
 import os
 from pathlib import Path
@@ -132,8 +133,9 @@ def signature(test):
     return a[0] != b[0], a[1] != b[1], a[2] - b[2], interior_exchange
 
 
-def minimize(keys, run):
+def minimize(keys, run, exhaustive):
     """Try contiguous deletions, ending with a complete single-command pass."""
+    original = keys
     wanted = signature(run(keys))
     width = len(keys) // 2 or 1
     while width:
@@ -144,6 +146,17 @@ def minimize(keys, run):
                 break
         else:
             width //= 2
+    if exhaustive:
+        # Check every strictly shorter subsequence, keeping the greedy
+        # witness on ties. A chord or a Meta key is a single token.
+        for size in range(1, len(keys)):
+            for candidate in itertools.combinations(original, size):
+                if signature(run(candidate)) == wanted:
+                    keys = candidate
+                    break
+            else:
+                continue
+            break
     # Save the final deletion certificate, including other kinds of failure.
     checks = []
     for i in range(len(keys)):
@@ -157,17 +170,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("output", type=Path)
     ap.add_argument("--binary", type=Path, default=OUT / "ruline-driver")
-    ap.add_argument("--delay", type=float, default=0.012)
+    ap.add_argument("--delay", type=float, default=0.012,
+                    help="seconds between commands (zero tests queued typeahead)")
     mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--minimize", action="store_true")
+    mode.add_argument("--minimize", action="store_true", help="deletion-minimal witnesses")
+    mode.add_argument("--shortest", action="store_true", help="also exhaust shorter subsequences")
     mode.add_argument("--replay", type=Path, help="rerun minima from a baseline log")
     args = ap.parse_args()
-    minima = {}
+    baseline = {}
     if args.replay:
+        if args.output.resolve() == args.replay.resolve():
+            ap.error("use a different output path for the replay")
         for row in args.replay.read_text().splitlines():
             old = json.loads(row)
-            if "minimum" in old:
-                minima[old["id"]] = tuple(old["minimum"]["keys"].split())
+            baseline[old["id"]] = old
 
     @functools.cache
     def run(keys):
@@ -178,17 +194,26 @@ def main():
         for name, keys in cases():
             test = dict(id=name, **run(keys))
             count += test["verdict"] == "DIVERGENCE"
-            if args.minimize and test["verdict"] == "DIVERGENCE":
-                test["minimum"] = minimize(keys, run)
-            if name in minima:
-                test["minimum"] = run(minima.pop(name))
-                failed += test["minimum"]["verdict"] == "DIVERGENCE"
+            if (args.minimize or args.shortest) and test["verdict"] == "DIVERGENCE":
+                test["minimum"] = minimize(keys, run, args.shortest)
+            if args.replay:
+                old = baseline.pop(name)
+                if test["hex"] != old["hex"] or state(test["gnu"]) != state(old["gnu"]):
+                    raise ValueError(f"{name}: input or GNU baseline changed")
+                if old["verdict"] == "DIVERGENCE":
+                    witness = old["minimum"]
+                    test["minimum"] = run(tuple(witness["keys"].split()))
+                    if state(test["minimum"]["gnu"]) != state(witness["gnu"]):
+                        raise ValueError(f"{name}: GNU witness changed")
+                    failed += test["minimum"]["verdict"] == "DIVERGENCE"
             print(name, test["verdict"], state(test["gnu"]), state(test["ruline"]),
                   test.get("minimum", {}).get("keys", ""), flush=True)
             print(json.dumps(test, separators=(",", ":")), file=log, flush=True)
-    if minima:
-        raise ValueError(f"Missing cases: {list(minima)}")
-    print(count, "divergences;", failed, "divergent replays")
+    if baseline:
+        raise ValueError(f"Missing cases: {list(baseline)}")
+    print(run.cache_info().misses, "unique pairs;", count, "case divergences")
+    if args.replay:
+        print(failed, "divergent replays")
     if args.replay and (count or failed):
         raise SystemExit(1)
 

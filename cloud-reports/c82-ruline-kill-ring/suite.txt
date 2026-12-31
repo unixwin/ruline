@@ -1,0 +1,50 @@
+cargo test --workspace --locked --no-fail-fast -- --test-threads=1
+main    6ac3769e0f0cb8d34d3a477cdc0e51bc0f0b726c
+branch  8cf3b6a0dc6b6ce081f20b94cc795b06d9c40e6f
+
+Each triplet gives passed / failed / ignored.
+
+target                  main (dumb)   fix (dumb)    main (xterm)  fix (xterm)
+readline lib            51/0/0        51/0/0        51/0/0        51/0/0
+callback                6/0/0         6/0/0         6/0/0         6/0/0
+display_state           7/0/0         7/0/0         7/0/0         7/0/0
+editing_commands        9/0/0         9/0/0         9/0/0         9/0/0
+history_nav             2/0/0         2/0/0         2/0/0         2/0/0
+live_bridge             19/0/0        20/0/0        19/0/0        20/0/0
+remaining_abi           4/0/0         4/0/0         4/0/0         4/0/0
+text_remain             13/0/0        13/0/0        13/0/0        13/0/0
+vi_commands             13/0/0        13/0/0        13/0/0        13/0/0
+ruline lib              2628/10/7     2629/10/7     2638/0/7      2639/0/7
+readline doc            0/0/0         0/0/0         0/0/0         0/0/0
+ruline doc              33/0/0        33/0/0        33/0/0        33/0/0
+total                   2785/10/7     2787/10/7     2795/0/7      2797/0/7
+
+before failures (10)
+engine::tests::a_hint_keeps_its_sgr_only_while_coloring_is_on
+engine::tests::resize_event_repaint_redraws_only_the_last_prompt_line
+painting::painter::tests::crossterm_defaults_were_the_bright_palette_entries
+painting::painter::tests::resize_frame_moves_up_from_the_cursor_to_the_region_row
+painting::painter::tests::resize_frame_paints_once_when_the_flushed_console_agrees
+painting::painter::tests::resize_frame_redraws_only_the_last_prompt_line
+painting::painter::tests::resize_frame_repaints_at_the_post_flush_size_when_the_console_moved
+painting::painter::tests::test_growth_follows_a_cursor_below_the_cached_anchor
+painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_1_under_reported
+painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_2_unreported
+
+after failures (10)
+engine::tests::a_hint_keeps_its_sgr_only_while_coloring_is_on
+engine::tests::resize_event_repaint_redraws_only_the_last_prompt_line
+painting::painter::tests::crossterm_defaults_were_the_bright_palette_entries
+painting::painter::tests::resize_frame_moves_up_from_the_cursor_to_the_region_row
+painting::painter::tests::resize_frame_paints_once_when_the_flushed_console_agrees
+painting::painter::tests::resize_frame_redraws_only_the_last_prompt_line
+painting::painter::tests::resize_frame_repaints_at_the_post_flush_size_when_the_console_moved
+painting::painter::tests::test_growth_follows_a_cursor_below_the_cached_anchor
+painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_1_under_reported
+painting::painter::tests::test_initialize_prompt_position_grows_to_fit_the_cursor::case_2_unreported
+
+before-color failures (0)
+
+after-color failures (0)
+
+Before and after used TERM=dumb NO_COLOR=1. The -color runs used env -u NO_COLOR TERM=xterm.
