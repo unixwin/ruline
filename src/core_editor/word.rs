@@ -104,7 +104,7 @@ pub(crate) fn locate_word(
         // Neither is `Alphabetic` (GNU): its separators (punctuation, `_`)
         // are non-word *and* form no words of their own, so a transition
         // resolver would wrongly stop on them. Its own scan below.
-        WordKind::Alphabetic => return locate_alphabetic_word(buf, origin, edge, direction),
+        WordKind::Alphabetic => return locate_alphabetic_word(buf, origin, edge, direction, 1),
     };
 
     // Is `ch` (with neighbors `before`/`after`, `None` at the buffer edges) the
@@ -229,7 +229,19 @@ fn locate_unicode_word(buf: &str, origin: usize, edge: WordEdge, direction: Dire
 /// `(Backward, End)` are the symmetric next-start / previous-end for the
 /// consumers that ask for them. Start landings floor onto a grapheme
 /// boundary and end landings snap forward, like [`locate_word`]'s scans.
-fn locate_alphabetic_word(buf: &str, origin: usize, edge: WordEdge, direction: Direction) -> usize {
+///
+/// Resolve the entire count in one scan, clamping an overshoot to the
+/// buffer edge even when there are trailing or leading separators.
+pub(super) fn locate_alphabetic_word(
+    buf: &str,
+    origin: usize,
+    edge: WordEdge,
+    direction: Direction,
+    count: usize,
+) -> usize {
+    if count == 0 {
+        return origin;
+    }
     // Maximal alphanumeric runs as (start, end) byte ranges, classified
     // per grapheme cluster by its base char: a cluster whose base is
     // alphanumeric is a word cluster whole, combining marks and all.
@@ -262,17 +274,20 @@ fn locate_alphabetic_word(buf: &str, origin: usize, edge: WordEdge, direction: D
         (true, WordEdge::End) => runs
             .iter()
             .map(|&(_, end)| end)
-            .find(|&end| end > origin)
+            .filter(|&end| end > origin)
+            .nth(count - 1)
             .map_or(buf.len(), |end| ensure_grapheme_boundary_next(buf, end)),
         (true, WordEdge::Start) => runs
             .iter()
             .map(|&(start, _)| start)
-            .find(|&start| start > origin)
+            .filter(|&start| start > origin)
+            .nth(count - 1)
             .map_or(buf.len(), |start| ensure_grapheme_boundary_prev(buf, start)),
         (false, WordEdge::Start) => runs
             .iter()
             .map(|&(start, _)| start)
-            .rfind(|&start| start < origin)
+            .filter(|&start| start < origin)
+            .nth_back(count - 1)
             .map_or(0, |start| ensure_grapheme_boundary_prev(buf, start)),
         // The previous run's end: the last run that ends at or before
         // `origin` without containing it (a run `origin` sits inside is
@@ -281,7 +296,7 @@ fn locate_alphabetic_word(buf: &str, origin: usize, edge: WordEdge, direction: D
             .iter()
             .filter(|&&(start, end)| end <= origin && start < origin)
             .map(|&(_, end)| end)
-            .next_back()
+            .nth_back(count - 1)
             .map_or(0, |end| ensure_grapheme_boundary_next(buf, end)),
     }
 }

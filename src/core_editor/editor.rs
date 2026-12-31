@@ -1,3 +1,4 @@
+use super::line_buffer::WordCase;
 use super::{
     edit_stack::EditStack, CaretGeometry, Clipboard, Cursor, LineBuffer, Movement, SelectionExtent,
 };
@@ -137,6 +138,14 @@ impl Editor {
     }
 
     pub(crate) fn run_edit_command(&mut self, command: &EditCommand) -> EditCommandStatus {
+        self.run_edit_command_with_count(command, 1)
+    }
+
+    pub(crate) fn run_edit_command_with_count(
+        &mut self,
+        command: &EditCommand,
+        count: i32,
+    ) -> EditCommandStatus {
         let initial_cursor = self.line_buffer.cursor();
         let mut status = EditCommandStatus::Applied;
         // Set when an operator's motion turns out dead (a whole-line
@@ -379,13 +388,32 @@ impl Editor {
             EditCommand::PasteAtSelectionEdge { direction, count } => {
                 self.paste_at_selection_edge(*direction, *count)
             }
-            EditCommand::UppercaseWord => self.line_buffer.uppercase_word(),
-            EditCommand::LowercaseWord => self.line_buffer.lowercase_word(),
-            EditCommand::CapitalizeWord => self.line_buffer.capitalize_word(),
+            EditCommand::UppercaseWord => self.line_buffer.change_case(WordCase::Upper, count),
+            EditCommand::LowercaseWord => self.line_buffer.change_case(WordCase::Lower, count),
+            EditCommand::CapitalizeWord => {
+                self.line_buffer.change_case(WordCase::Capitalize, count)
+            }
             EditCommand::SwitchcaseChar => self.line_buffer.switchcase_char(),
             EditCommand::CapitalizeChar => self.line_buffer.capitalize_char(),
-            EditCommand::SwapWords => self.line_buffer.swap_words(),
-            EditCommand::SwapGraphemes => self.line_buffer.swap_graphemes(),
+            EditCommand::SwapWords | EditCommand::SwapGraphemes => {
+                let applied = match command {
+                    EditCommand::SwapWords => self.line_buffer.transpose_words(count),
+                    _ if self.edit_mode == PromptEditMode::Emacs => {
+                        self.line_buffer.transpose_chars(count)
+                    }
+                    _ => {
+                        // The generic swap also accepts the start of the buffer.
+                        self.line_buffer.swap_graphemes();
+                        true
+                    }
+                };
+                if !applied {
+                    // A rejected transpose breaks a kill chain but must not
+                    // create an undo point or move the caret.
+                    self.note_non_edit_dispatch();
+                    return EditCommandStatus::Inapplicable;
+                }
+            }
             EditCommand::Undo => self.undo(),
             EditCommand::Redo => self.redo(),
             EditCommand::RevertLine => status = self.undo_all(),

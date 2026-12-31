@@ -487,6 +487,18 @@ impl Emacs {
                 self.keybindings
                     .find_binding(modifier, KeyCode::Char(c))
                     .or_else(|| {
+                        // GNU's do-lowercase-version: terminals report ESC U
+                        // as Alt+Shift+u. An explicit shifted binding wins.
+                        if modifier == KeyModifiers::ALT | KeyModifiers::SHIFT
+                            && c.is_ascii_lowercase()
+                        {
+                            self.keybindings
+                                .find_binding(KeyModifiers::ALT, KeyCode::Char(c))
+                        } else {
+                            None
+                        }
+                    })
+                    .or_else(|| {
                         // Terminals can report a literal `A` as Shift+a. Only
                         // fall back to its host callback if Shift+a was free.
                         if modifier != KeyModifiers::SHIFT || !c.is_ascii_lowercase() {
@@ -780,6 +792,21 @@ mod test {
             emacs.parse_event(key('-', KeyModifiers::ALT)),
             ReedlineEvent::DigitArgument(None)
         );
+    }
+
+    #[test]
+    fn shifted_meta_falls_back_only_when_unbound() {
+        let shifted = KeyModifiers::ALT | KeyModifiers::SHIFT;
+        let upper = || keycode(KeyCode::Char('U'), shifted);
+        let mut emacs = Emacs::default();
+        assert_eq!(
+            emacs.parse_event(upper()),
+            edit_bind(EditCommand::UppercaseWord)
+        );
+        emacs
+            .keybindings
+            .add_binding(shifted, KeyCode::Char('u'), ReedlineEvent::ClearScreen);
+        assert_eq!(emacs.parse_event(upper()), ReedlineEvent::ClearScreen);
     }
 
     /// GNU `emacs_standard_keymap`/`emacs_meta_keymap` favorites:

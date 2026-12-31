@@ -2367,6 +2367,19 @@ impl Reedline {
         self.pending_arg = (arg.value <= Self::MAX_NUMERIC_ARG).then_some(arg);
     }
 
+    /// These edits take a signed distance in one undo group. Repeating a
+    /// one-step edit loses the sign and changes which endpoints transpose.
+    fn counted_edit(event: &ReedlineEvent) -> bool {
+        matches!(event, ReedlineEvent::Edit(commands) if matches!(
+            commands.as_slice(),
+            [EditCommand::UppercaseWord
+                | EditCommand::LowercaseWord
+                | EditCommand::CapitalizeWord
+                | EditCommand::SwapGraphemes
+                | EditCommand::SwapWords]
+        ))
+    }
+
     /// Wrap the terminating key's event with the spent argument — the
     /// `_rl_arg_dispatch` else-branch (misc.c:174-182).
     fn with_arg(arg: PendingArg, event: ReedlineEvent) -> ReedlineEvent {
@@ -3173,15 +3186,8 @@ impl Reedline {
         if event == ReedlineEvent::Suspend {
             return self.suspend(prompt);
         }
-        // The terminating key of a numeric argument is dispatched under
-        // the count (GNU `_rl_arg_dispatch`, misc.c:174). Our events take
-        // no count, so repetition stands in for it: the event runs
-        // |count| times, stopping at the first non-`Handled` status — a
-        // submit still exits once, an `UntilFound` miss is not retried.
-        // GNU hands functions the SIGNED count; direction-aware commands
-        // (negative self-insert deleting backward, misc.c consumers
-        // reading `rl_explicit_arg`) are not expressed yet — the signed
-        // `count` and `explicit` ride along for them.
+        // Pass a signed count once to commands that consume it. Other
+        // events retain the repetition fallback, stopping on a miss or exit.
         if let ReedlineEvent::WithArg {
             count,
             explicit,
@@ -3211,6 +3217,13 @@ impl Reedline {
             if count == 0 {
                 // An explicit `M-0` dispatches with count 0.
                 return Ok(EventStatus::Handled);
+            }
+            if matches!(
+                self.input_mode,
+                InputMode::Regular | InputMode::HistoryTraversal
+            ) && Self::counted_edit(&event)
+            {
+                return self.handle_editor_event_with_count(prompt, *event, count);
             }
             // Argument keys dispatched under a count run once (GNU's
             // `rl_digit_argument` ignores its count, misc.c:230) — a
@@ -3857,6 +3870,15 @@ impl Reedline {
         prompt: &dyn Prompt,
         event: ReedlineEvent,
     ) -> io::Result<EventStatus> {
+        self.handle_editor_event_with_count(prompt, event, 1)
+    }
+
+    fn handle_editor_event_with_count(
+        &mut self,
+        prompt: &dyn Prompt,
+        event: ReedlineEvent,
+        count: i32,
+    ) -> io::Result<EventStatus> {
         // GNU's `rl_last_func` chains: `rl_yank_last_arg`'s repeat-walk
         // (kill.c:654) and `rl_history_search_*`'s reinit guards
         // (search.c:701,737,755) both resume only while the previous
@@ -4196,7 +4218,10 @@ impl Reedline {
                     _ => commands,
                 };
 
-                let status = self.run_edit_commands_with_status(&commands);
+                let (status, bells) = self.run_counted_edits(&commands, count);
+                if bells != 0 {
+                    self.painter.ring_bell(bells)?;
+                }
 
                 // The mode machine may have staked parse-time state on
                 // this edit (vi's operator layer enters insert for
@@ -5452,16 +5477,30 @@ impl Reedline {
     }
 
     fn run_edit_commands_with_status(&mut self, commands: &[EditCommand]) -> EditCommandStatus {
-        let status = self.apply_edit_commands(commands);
+        self.run_counted_edits(commands, 1).0
+    }
+
+    fn run_counted_edits(
+        &mut self,
+        commands: &[EditCommand],
+        count: i32,
+    ) -> (EditCommandStatus, usize) {
+        let (status, bells) = self.apply_edit_commands(commands, count);
         if status == EditCommandStatus::Applied && self.input_mode == InputMode::HistoryTraversal {
             self.input_mode = InputMode::Regular;
         }
-        status
+        (status, bells)
     }
 
     /// [`run_edit_commands`](Self::run_edit_commands) without ending history
     /// traversal, for the engine's own line moves inside a recalled entry.
-    fn apply_edit_commands(&mut self, commands: &[EditCommand]) -> EditCommandStatus {
+    /// The caller doing live dispatch also needs the number of rejected
+    /// transposes. A successful insert in the batch can mask their status.
+    fn apply_edit_commands(
+        &mut self,
+        commands: &[EditCommand],
+        count: i32,
+    ) -> (EditCommandStatus, usize) {
         // Adopt the current edit mode's rest policy so these commands resolve
         // under it (e.g. block-caret selection geometry) — but *without*
         // committing the cursor first. A commit here would apply the policy's
@@ -5482,10 +5521,10 @@ impl Reedline {
             for command in commands {
                 match command.resolve_vi_marks(&self.vi_marks) {
                     Some(command) => resolved.push(command),
-                    None => return EditCommandStatus::Inapplicable,
+                    None => return (EditCommandStatus::Inapplicable, 0),
                 }
             }
-            return self.apply_edit_commands(&resolved);
+            return self.apply_edit_commands(&resolved, count);
         }
 
         // Run every command, but report the edit as applied if any command applied.
@@ -5500,6 +5539,7 @@ impl Reedline {
             self.edit_dispatched = true;
         }
 
+        let mut bells = 0;
         for command in commands {
             if let Some(command) = self.auto_pair_command(command) {
                 if self.editor.run_edit_command(&command) == EditCommandStatus::Applied {
@@ -5508,12 +5548,15 @@ impl Reedline {
                 continue;
             }
 
-            if self.editor.run_edit_command(command) == EditCommandStatus::Applied {
+            if self.editor.run_edit_command_with_count(command, count) == EditCommandStatus::Applied
+            {
                 status = EditCommandStatus::Applied;
+            } else if matches!(command, EditCommand::SwapGraphemes | EditCommand::SwapWords) {
+                bells += 1;
             }
         }
 
-        status
+        (status, bells)
     }
 
     fn auto_pair_command(&self, command: &EditCommand) -> Option<EditCommand> {
@@ -5605,7 +5648,8 @@ impl Reedline {
             // rest policy — a bare `editor.move_line_up` skips the commit boundary,
             // leaving a vi-normal caret past the last grapheme on a short line.
             Ok(self
-                .apply_edit_commands(&[EditCommand::MoveLineUp { select: false }])
+                .apply_edit_commands(&[EditCommand::MoveLineUp { select: false }], 1)
+                .0
                 .into())
         }
     }
@@ -5622,7 +5666,8 @@ impl Reedline {
         } else {
             // See `up_command`: settle under the rest policy via the commit boundary.
             Ok(self
-                .apply_edit_commands(&[EditCommand::MoveLineDown { select: false }])
+                .apply_edit_commands(&[EditCommand::MoveLineDown { select: false }], 1)
+                .0
                 .into())
         }
     }
@@ -8275,6 +8320,60 @@ mod tests {
         drive(&mut rl, &[ctrl('x'), ch('e'), ch('a')]);
         assert!(rl.pending_input.is_empty());
         assert_eq!(rl.editor.get_buffer(), "a");
+    }
+
+    #[rstest]
+    #[case("aBc", 1, &[alt('-'), alt('u')], "ABc", 1, 0)]
+    #[case("Éa", 2, &[alt('-'), alt('l')], "éa", 2, 0)]
+    #[case("a.XX y", 0, &[alt('2'), alt('c')], "A.Xx y", 4, 0)]
+    #[case("abc", 0, &[ctrl('t')], "abc", 0, 1)]
+    #[case("q", 1, &[ctrl('t')], "q", 1, 1)]
+    #[case("é", 2, &[ctrl('t')], "é", 2, 0)]
+    #[case("éabc", 2, &[alt('2'), ctrl('t')], "abéc", 4, 0)]
+    #[case("abc", 2, &[alt('-'), ctrl('t')], "abc", 2, 0)]
+    #[case("abc", 3, &[alt('2'), ctrl('t')], "acb", 3, 0)]
+    #[case("a b c", 0, &[alt('2'), alt('t')], "b a c", 3, 0)]
+    #[case("a b c", 1, &[alt('2'), alt('t')], "c b a", 5, 0)]
+    #[case("a b c", 1, &[alt('t'), alt('t')], "b c a", 5, 0)]
+    #[case("a b c", 5, &[alt('-'), alt('t')], "a b c", 5, 1)]
+    #[case("", 0, &[alt('0'), alt('t')], "", 0, 0)]
+    #[case("", 0, &[ch('a'), alt('t'), alt('t')], "a", 1, 2)]
+    fn emacs_case_and_transpose(
+        #[case] initial: &str,
+        #[case] point: usize,
+        #[case] keys: &[KeyEvent],
+        #[case] expected: &str,
+        #[case] end: usize,
+        #[case] bells: usize,
+    ) {
+        let mut rl = seam_engine(Box::<crate::Emacs>::default());
+        rl.painter = Painter::new(W::capture());
+        rl.painter.force_prompt_anchored_for_test(0);
+        rl.editor
+            .set_buffer(initial.into(), UndoBehavior::CreateUndoPoint);
+        rl.editor.line_buffer_mut().set_insertion_point(point);
+        drive(&mut rl, keys);
+        assert_eq!(rl.current_buffer_contents(), expected);
+        assert_eq!(rl.current_insertion_point(), end);
+        assert_eq!(
+            rl.painter
+                .captured_for_test()
+                .iter()
+                .filter(|&&b| b == 7)
+                .count(),
+            bells
+        );
+    }
+
+    #[test]
+    fn counted_transpose_undoes_as_one_edit() {
+        let mut rl = seam_engine(Box::<crate::Emacs>::default());
+        rl.editor
+            .set_buffer("a b c".into(), UndoBehavior::CreateUndoPoint);
+        drive(&mut rl, &[alt('2'), alt('t')]);
+        assert_eq!(rl.current_buffer_contents(), "c b a");
+        drive(&mut rl, &[ctrl('x'), ctrl('u')]);
+        assert_eq!(rl.current_buffer_contents(), "a b c");
     }
 
     /// `M-3 a` — the count reaches the terminating key's self-insert

@@ -11,6 +11,12 @@ use {
     unicode_segmentation::UnicodeSegmentation,
 };
 
+pub(super) enum WordCase {
+    Upper,
+    Lower,
+    Capitalize,
+}
+
 /// In memory representation of the entered line(s) including a cursor position to facilitate cursor based editing.
 ///
 /// ## Line-ending contract
@@ -590,77 +596,69 @@ impl LineBuffer {
         self.line_range_at(self.cursor.head())
     }
 
-    /// Uppercases from the insertion point to the end of the word —
-    /// GNU `rl_upcase_word` (`rl_change_case`, text.c): the span starts
-    /// at point, not at the start of the word under point, and point
-    /// lands on the span's end. A6-F01.
+    /// Uppercase from point through the end of the next word.
     pub fn uppercase_word(&mut self) {
-        self.change_case_from_point(true);
+        self.change_case(WordCase::Upper, 1);
     }
 
-    /// Lowercases from the insertion point to the end of the word —
-    /// GNU `rl_downcase_word`; see [`uppercase_word`](Self::uppercase_word).
-    /// A6-F01.
+    /// Lowercase from point through the end of the next word.
     pub fn lowercase_word(&mut self) {
-        self.change_case_from_point(false);
+        self.change_case(WordCase::Lower, 1);
     }
 
-    /// Shared body of the case commands: convert `buffer[point..word-end]`
-    /// and land point at the end of the *converted* text. Measuring the
-    /// landing from the replacement (the way `capitalize_word` does)
-    /// matters because case conversion can change the byte length
-    /// (e.g. `ﬀ`.to_uppercase() == "FF"): recomputing a boundary on the
-    /// new buffer from the stale pre-replacement cursor panicked when
-    /// the conversion shrank the buffer. A6-F04.
-    fn change_case_from_point(&mut self, upper: bool) {
-        let start = self.insertion_point();
-        let end = self.word_boundary_at(
-            start,
-            WordKind::Alphabetic,
-            WordEdge::End,
-            Direction::Forward,
-        );
-        let span = &self.get_buffer()[start..end];
-        let converted = if upper {
-            span.to_uppercase()
-        } else {
-            span.to_lowercase()
-        };
-        self.replace_range(start..end, &converted);
-        self.set_head(start + converted.len());
-    }
-
-    /// Capitalizes the word at point — GNU `rl_capitalize_word`
-    /// (`rl_change_case`, text.c:1447): from the insertion point, move
-    /// one word forward, upper case the first alphanumeric character of
-    /// that span and lower case the rest. The insertion point lands on
-    /// the span's end; at the end of a word there is nothing to change
-    /// and point does not move (GNU's empty `start == end` span).
+    /// Capitalize from point through the end of the next word.
     pub fn capitalize_word(&mut self) {
-        let start = self.insertion_point();
-        let end = self.word_boundary_at(
-            start,
-            WordKind::Alphabetic,
-            WordEdge::End,
-            Direction::Forward,
-        );
-        let mut in_word = false;
-        let mut changed = String::with_capacity(end.saturating_sub(start));
-        for c in self.get_buffer()[start..end].chars() {
-            if c.is_alphanumeric() {
-                if in_word {
-                    changed.extend(c.to_lowercase());
-                } else {
-                    changed.extend(c.to_uppercase());
-                    in_word = true;
+        self.change_case(WordCase::Capitalize, 1);
+    }
+
+    /// A negative count selects back to a word start and leaves the caret
+    /// at the right edge of the converted span, including mid-word.
+    pub(super) fn change_case(&mut self, case: WordCase, count: i32) {
+        let point = self.insertion_point();
+        let n = count.unsigned_abs() as usize;
+        let (start, end) = if count < 0 {
+            (self.previous_word_start(point, n), point)
+        } else {
+            (point, self.next_word_end(point, n))
+        };
+        let span = &self.lines[start..end];
+        let changed = match case {
+            WordCase::Upper => span.to_uppercase(),
+            WordCase::Lower => span.to_lowercase(),
+            WordCase::Capitalize => {
+                let mut in_word = false;
+                let mut changed = String::with_capacity(span.len());
+                for c in span.chars() {
+                    if !c.is_alphanumeric() {
+                        in_word = false;
+                        changed.push(c);
+                    } else if in_word {
+                        changed.extend(c.to_lowercase());
+                    } else {
+                        changed.extend(c.to_uppercase());
+                        in_word = true;
+                    }
                 }
-            } else {
-                in_word = false;
-                changed.push(c);
+                changed
             }
-        }
+        };
         self.replace_range(start..end, &changed);
+        // Case conversion can change byte length (A6-F04).
         self.set_head(start + changed.len());
+    }
+
+    fn next_word_end(&self, point: usize, count: usize) -> usize {
+        word::locate_alphabetic_word(&self.lines, point, WordEdge::End, Direction::Forward, count)
+    }
+
+    fn previous_word_start(&self, point: usize, count: usize) -> usize {
+        word::locate_alphabetic_word(
+            &self.lines,
+            point,
+            WordEdge::Start,
+            Direction::Backward,
+            count,
+        )
     }
 
     /// Switches the ASCII case of the current char
@@ -834,83 +832,81 @@ impl LineBuffer {
         self.clear_range(self.insertion_point()..right_word_index);
     }
 
-    /// Transpose the words around point — GNU `rl_transpose_words`
-    /// (text.c:1592). The walk is GNU's exactly: forward one word to the
-    /// second word's end, back over that word, back over the first word,
-    /// then forward once to the first word's end. The two spans swap and
-    /// point lands on the second word's end. At end of line the forward
-    /// step does not move, so the two words *before* point transpose.
-    /// Fewer than two words leaves the buffer alone and restores point
-    /// (GNU dings and restores `orig_point`).
+    /// Transpose the words around point, landing at the second word's end.
     pub fn swap_words(&mut self) {
-        let orig_point = self.insertion_point();
-        let w2_end = self.word_boundary_at(
-            orig_point,
-            WordKind::Alphabetic,
-            WordEdge::End,
-            Direction::Forward,
-        );
-        let w2_beg = self.word_boundary_at(
-            w2_end,
-            WordKind::Alphabetic,
-            WordEdge::Start,
-            Direction::Backward,
-        );
-        let w1_beg = self.word_boundary_at(
-            w2_beg,
-            WordKind::Alphabetic,
-            WordEdge::Start,
-            Direction::Backward,
-        );
-        let w1_end = self.word_boundary_at(
-            w1_beg,
-            WordKind::Alphabetic,
-            WordEdge::End,
-            Direction::Forward,
-        );
-
-        // GNU's two-word check (text.c:1616): no second word, or the
-        // spans overlap.
-        if w1_beg == w2_beg || w2_beg < w1_end || w2_end <= w2_beg {
-            self.set_head(orig_point);
-            return;
-        }
-
-        let buffer = self.get_buffer();
-        let word_1 = buffer[w1_beg..w1_end].to_string();
-        let word_2 = buffer[w2_beg..w2_end].to_string();
-        // Replace the later word first so the earlier range's offsets
-        // stay valid (text.c:1634 `Do the stuff at word2 first`).
-        self.replace_range(w2_beg..w2_end, &word_1);
-        self.replace_range(w1_beg..w1_end, &word_2);
-        // The whole word1..word2 span keeps its length, so the original
-        // w2_end is still the end of the transposed pair (text.c:1644).
-        self.set_head(w2_end);
+        self.transpose_words(1);
     }
 
-    /// Swaps current grapheme with grapheme on right
-    pub fn swap_graphemes(&mut self) {
-        let initial_offset = self.insertion_point();
+    /// One exchange across N words. At EOL, the forward leg stops right
+    /// away, so the backward leg finds the earlier word relative to EOL.
+    pub(super) fn transpose_words(&mut self, count: i32) -> bool {
+        if count <= 0 {
+            return count == 0;
+        }
+        let n = count as usize;
+        let right_end = self.next_word_end(self.insertion_point(), n);
+        let right = self.previous_word_start(right_end, 1);
+        let left = self.previous_word_start(right, n);
+        let left_end = self.next_word_end(left, 1);
+        if left_end > right || left == right || right == right_end {
+            return false;
+        }
 
-        if initial_offset == 0 {
+        let first = self.lines[left..left_end].to_owned();
+        let last = self.lines[right..right_end].to_owned();
+        self.replace_range(right..right_end, &first);
+        self.replace_range(left..left_end, &last);
+        self.set_head(right_end);
+        true
+    }
+
+    /// Swap adjacent graphemes, including the first pair at buffer start.
+    pub fn swap_graphemes(&mut self) {
+        if self.insertion_point() == 0 {
             self.move_right();
-        } else if initial_offset == self.get_buffer().len() {
+        } else if self.insertion_point() == self.len() {
             self.move_left();
         }
-
-        let updated_offset = self.insertion_point();
-        let grapheme_1_start = self.grapheme_left_index();
-        let grapheme_2_end = self.grapheme_right_index();
-
-        if grapheme_1_start < updated_offset && grapheme_2_end > updated_offset {
-            let grapheme_1 = self.get_buffer()[grapheme_1_start..updated_offset].to_string();
-            let grapheme_2 = self.get_buffer()[updated_offset..grapheme_2_end].to_string();
-            self.replace_range(updated_offset..grapheme_2_end, &grapheme_1);
-            self.replace_range(grapheme_1_start..updated_offset, &grapheme_2);
-            self.set_head(grapheme_2_end);
-        } else {
-            self.set_head(updated_offset);
+        let point = self.insertion_point();
+        if point > 0 && point < self.len() {
+            self.drag_grapheme(point, self.grapheme_right_index());
         }
+    }
+
+    /// Emacs C-t drags the preceding grapheme forward, clamping at EOL.
+    /// Starting at EOL always swaps the last pair once, even for a negative
+    /// argument. In the interior a negative argument leaves point unchanged.
+    pub(super) fn transpose_chars(&mut self, count: i32) -> bool {
+        if count == 0 {
+            return true;
+        }
+        let mut point = self.insertion_point();
+        // Readline checks the byte length here. A lone multibyte
+        // character at EOL stays in place without a bell.
+        if point == 0 || self.lines.len() < 2 {
+            return false;
+        }
+        let end = if point == self.lines.len() {
+            point = prev_grapheme_boundary(&self.lines, point);
+            self.lines.len()
+        } else if count < 0 {
+            return true;
+        } else {
+            self.lines[point..]
+                .grapheme_indices(true)
+                .nth(count as usize)
+                .map_or(self.lines.len(), |(offset, _)| point + offset)
+        };
+        self.drag_grapheme(point, end);
+        true
+    }
+
+    fn drag_grapheme(&mut self, point: usize, end: usize) {
+        let start = prev_grapheme_boundary(&self.lines, point);
+        let moved = self.lines[start..point].to_owned();
+        self.replace_range(start..point, "");
+        self.lines.insert_str(end - moved.len(), &moved);
+        self.set_head(end);
     }
 
     /// Visual column of the caret — graphemes from its line start to the caret.
