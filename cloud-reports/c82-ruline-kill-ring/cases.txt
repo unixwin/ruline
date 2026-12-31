@@ -1,0 +1,79 @@
+# Literal characters are individual tokens. M- is ESC, C- is control.
+# Accumulation and separators
+A01 o n e SPC t w o C-w C-w C-y
+A02 a SPC b SPC c C-a M-d M-d C-y
+A03 a SPC b SPC c M-DEL M-DEL C-y
+A04 a SPC b C-w C-u C-y
+A05 a SPC b C-a M-d C-k C-y
+A06 a SPC b C-w C-b C-w C-y
+A07 a C-u b C-u C-y
+A08 a SPC b C-a M-d C-f C-k C-y M-y
+A09 a SPC b C-w C-e C-u C-y
+A10 a - b C-w C-y C-y
+A11 a / b C-w C-y C-y
+A12 a - b M-DEL C-y C-y
+# Direction changes and boundaries
+D01 a b C-b C-k C-u C-y
+D02 a b C-b C-u C-k C-y
+D03 l SPC r C-b C-w M-d C-y
+D04 l SPC r C-b M-d C-w C-y
+D05 a SPC b SPC c C-b M-DEL M-d M-DEL C-y
+D06 a SPC b SPC c C-b C-w C-k C-u C-y
+D07 a b C-b C-k C-k C-u C-y
+D08 a b C-b C-u C-u C-k C-y
+D09 a b C-b M-d M-d C-u C-y
+D10 a b C-b C-u M-DEL C-k C-y
+D11 a SPC b C-a M-2 M-d C-y
+D12 a b C-b M-- C-k C-y
+# Yank and rotation
+Y01 C-y
+Y02 M-y
+Y03 a C-u M-y
+Y04 a C-u C-y M-y
+Y05 a C-u b b C-u C-y M-y
+Y06 a C-u b b C-u C-y M-y M-y
+Y07 a C-u b b C-u c C-u C-y M-y M-y
+Y08 a C-u b b C-u C-y M-y C-y
+Y09 a C-u b C-u C-y x M-y
+Y10 a C-u b C-u C-y C-b C-f M-y
+Y11 a C-u b b C-u x y C-b C-y M-y
+Y12 a C-u b C-u C-y M-y C-u C-y M-y
+Y13 a C-u b C-u M-2 C-y
+Y14 a C-u b C-u C-y M-2 M-y
+Y15 a C-u b C-u c C-u d C-u e C-u f C-u g C-u h C-u i C-u j C-u k C-u C-y M-y M-y M-y M-y M-y M-y M-y M-y M-y M-y
+Y16 a C-u RET C-y
+Y17 a C-u b C-u RET C-y M-y
+# Region. Bind M-k to kill-region and M-w to copy-region-as-kill on both.
+R01 a b c C-@ C-a M-k
+R02 a b c C-a C-@ C-e M-k C-y
+R03 a b c C-@ C-a M-k C-y
+R04 a b c C-b C-@ C-b M-k C-y
+R05 a b c C-a C-@ C-f M-w C-y
+R06 a b c C-@ C-a M-w C-y
+R07 a C-@ M-k
+R08 a C-@ M-w
+R09 a b C-b C-@ C-e M-k C-u C-y
+R10 a b C-b C-@ C-a M-k C-k C-y
+R11 a b C-b C-@ C-e M-w C-k C-y
+R12 a b C-b C-@ C-a M-w M-d C-y
+R13 a C-u b C-@ C-a M-k C-y M-y
+R14 a C-u b C-@ C-a M-w C-y M-y
+R15 a C-@ C-a M-k b C-u C-y M-y
+R16 a C-@ C-a M-w C-e C-u C-y M-y
+R17 a C-@ C-a M-w M-k C-y
+R18 a b C-b C-@ C-a M-k C-e C-y
+R19 a C-u x C-y C-x,C-x
+R20 a C-u b C-u x C-y M-y C-x,C-x
+R21 a b C-b C-k C-a M-k
+R22 a b C-b C-@ C-e M-k
+# Boundary checks and UTF-8 byte offsets
+B01 C-w
+B02 C-u
+B03 C-k
+B04 a b C-b C-x,DEL C-k C-y
+B05 a b C-b C-k C-x,DEL C-y
+B06 é SPC 日 C-w C-w C-y
+B07 é x C-@ C-a M-k C-y C-x,C-x
+B08 a C-u é C-u C-y M-y M-y
+B09 a SPC b C-a M-d C-_ C-y
+B10 a C-u b C-u C-y C-@ M-y
