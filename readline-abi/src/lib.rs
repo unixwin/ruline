@@ -25,6 +25,7 @@ mod keymap;
 mod keymap_defaults;
 mod line;
 pub mod live;
+pub mod shell;
 mod macros;
 mod misc_text;
 mod state;

@@ -1061,7 +1061,7 @@ fn quote_breaks(source: &[u8]) -> Vec<u8> {
     output
 }
 
-fn sh_single_quote(source: &[u8]) -> Vec<u8> {
+pub(crate) fn sh_single_quote(source: &[u8]) -> Vec<u8> {
     let mut output = Vec::new();
     output.push(b'\'');
     for &byte in source {
