@@ -420,6 +420,55 @@ fn chain_kill_ring_cap_evicts_oldest() {
 // C. Undo / redo chains
 // ---------------------------------------------------------------------
 
+// GNU Readline 8.3: an empty edit has no text to restore.
+// The next undo must undo the insertion, not consume an empty snapshot.
+#[rstest::rstest]
+#[case::delete_at_end(false, key(KeyCode::Delete))]
+#[case::kill_line_at_end(false, ctrl('k'))]
+#[case::kill_word_at_end(false, alt('d'))]
+#[case::upcase_at_end(false, alt('u'))]
+#[case::downcase_at_end(false, alt('l'))]
+#[case::capitalize_at_end(false, alt('c'))]
+#[case::yank_empty_ring(false, ctrl('y'))]
+#[case::yank_pop_without_yank(false, alt('y'))]
+#[case::backspace_at_start(true, key(KeyCode::Backspace))]
+#[case::discard_at_start(true, ctrl('u'))]
+#[case::rubout_word_at_start(true, ctrl('w'))]
+#[case::backward_kill_word_at_start(true, alt_key(KeyCode::Backspace))]
+fn chain_empty_edit_does_not_consume_undo(#[case] at_start: bool, #[case] edit: KeyEvent) {
+    let mut rl = new_rl();
+    press(&mut rl, ch('a'));
+    if at_start {
+        press(&mut rl, ctrl('a'));
+    }
+    press(&mut rl, edit);
+    expect(&rl, "empty edit", "a", usize::from(!at_start));
+    press(&mut rl, ctrl('_'));
+    expect(&rl, "undo insertion", "", 0);
+}
+
+#[test]
+fn chain_empty_edit_preserves_insert_group() {
+    let mut rl = new_rl();
+    press(&mut rl, ch('a'));
+    press(&mut rl, ctrl('k')); // no text to kill
+    press(&mut rl, ch('b'));
+    press(&mut rl, ctrl('_'));
+    expect(&rl, "undo contiguous insertions", "", 0);
+}
+
+#[test]
+fn chain_nonempty_case_span_is_still_undoable() {
+    let mut rl = new_rl();
+    type_str(&mut rl, "ABC");
+    press(&mut rl, ctrl('a'));
+    press(&mut rl, alt('u')); // case already correct, but a real span
+    press(&mut rl, ctrl('_'));
+    assert_eq!(buf(&rl), "ABC", "undo case command");
+    press(&mut rl, ctrl('_'));
+    expect(&rl, "undo insertion", "", 0);
+}
+
 #[test]
 fn chain_undo_walks_back_step_by_step() {
     let mut rl = new_rl();
