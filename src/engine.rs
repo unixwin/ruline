@@ -539,6 +539,10 @@ pub struct Reedline {
 struct PendingArg {
     /// `rl_numeric_arg` — magnitude only; the sign lives in `sign`.
     value: i64,
+    /// After a bare minus, another ESC starts a fresh digit loop with
+    /// -1 already explicit. Keep the resulting magnitude for signed
+    /// edits separately from the legacy repetition count (M-- M-3 a).
+    meta_value: Option<i64>,
     /// `rl_arg_sign`: -1 once `M--` has negated the argument.
     sign: i64,
     /// `rl_explicit_arg`: a digit was seen. Stays unset through
@@ -559,6 +563,7 @@ impl PendingArg {
     fn fresh() -> Self {
         PendingArg {
             value: 1,
+            meta_value: None,
             sign: 1,
             explicit: false,
             saw_digits: false,
@@ -566,10 +571,13 @@ impl PendingArg {
         }
     }
 
-    /// `rl_numeric_arg * rl_arg_sign` — the count a dispatched function
-    /// receives (`readline.c:941`).
+    /// Signed count for the editor's repetition fallback.
     fn count(&self) -> i64 {
         self.value * self.sign
+    }
+
+    fn edit_count(&self) -> i64 {
+        self.meta_value.unwrap_or(self.value) * self.sign
     }
 
     /// `rl_explicit_arg`, including GNU's `M--`-is-`-1` upgrade
@@ -2325,16 +2333,22 @@ impl Reedline {
     /// `_rl_arg_dispatch` (misc.c:116-183); a fresh argument when none
     /// was pending is `rl_digit_argument` seeding the loop with its
     /// own key (misc.c:230).
-    fn arg_digit(&mut self, digit: Option<u8>) {
+    fn arg_digit(&mut self, digit: Option<u8>, meta: bool) {
         let mut arg = self.pending_arg.unwrap_or_else(PendingArg::fresh);
         match digit {
             Some(d) => {
+                // M-- 2 gives -2, whereas ESC - ESC 2 gives -12.
+                if meta && arg.sign < 0 && !arg.explicit {
+                    arg.meta_value = Some(1);
+                }
+                let append = |value: i64| value.saturating_mul(10).saturating_add(i64::from(d));
+                arg.meta_value = arg.meta_value.map(append);
                 // misc.c:152 — a digit replaces the pending value
                 // unless earlier digits already made it explicit
                 // (`rl_explicit_arg` stays unset through `C-u`s, so
                 // `C-u 5` is 5, not 20).
                 arg.value = if arg.explicit {
-                    arg.value.saturating_mul(10).saturating_add(i64::from(d))
+                    append(arg.value)
                 } else {
                     i64::from(d)
                 };
@@ -2350,7 +2364,8 @@ impl Reedline {
                 arg.sign = -arg.sign;
             }
         }
-        self.pending_arg = (arg.value <= Self::MAX_NUMERIC_ARG).then_some(arg);
+        self.pending_arg =
+            (arg.meta_value.unwrap_or(arg.value) <= Self::MAX_NUMERIC_ARG).then_some(arg);
     }
 
     /// `rl_universal_argument` (misc.c:262): multiply by four while no
@@ -2383,8 +2398,13 @@ impl Reedline {
     /// Wrap the terminating key's event with the spent argument — the
     /// `_rl_arg_dispatch` else-branch (misc.c:174-182).
     fn with_arg(arg: PendingArg, event: ReedlineEvent) -> ReedlineEvent {
+        let count = if Self::counted_edit(&event) {
+            arg.edit_count()
+        } else {
+            arg.count()
+        };
         ReedlineEvent::WithArg {
-            count: i32::try_from(arg.count()).unwrap_or(i32::MAX),
+            count: i32::try_from(count).unwrap_or(i32::MAX),
             explicit: arg.explicit(),
             event: Box::new(event),
         }
@@ -2891,7 +2911,7 @@ impl Reedline {
                         ReedlineEvent::DigitArgument(digit)
                             if !self.pending_arg.is_some_and(|arg| arg.dispatch_next) =>
                         {
-                            self.arg_digit(digit);
+                            self.arg_digit(digit, true);
                             // GNU's `(arg: N) ` shows while the
                             // argument accumulates (misc.c
                             // `_rl_arg_getchar`): a Repaint makes the
@@ -2951,6 +2971,16 @@ impl Reedline {
                             }
                         }
                         ReedlineEvent::Edit(edit) => {
+                            // A plain digit continues a pending argument. Inspect
+                            // the resolved edit so custom bindings still win.
+                            if let [EditCommand::InsertChar(d @ '0'..='9')] = edit.as_slice() {
+                                if self.pending_arg.is_some_and(|arg| !arg.dispatch_next) {
+                                    self.arg_digit(Some(*d as u8 - b'0'), false);
+                                    reedline_events
+                                        .push((ReedlineEvent::Repaint, self.replay_depth));
+                                    continue;
+                                }
+                            }
                             match self.pending_arg.take() {
                                 // The terminating key dispatches under
                                 // the count (misc.c:174): flush what
@@ -3266,7 +3296,7 @@ impl Reedline {
                 return Ok(EventStatus::Handled);
             }
             ReedlineEvent::DigitArgument(digit) => {
-                self.arg_digit(digit);
+                self.arg_digit(digit, true);
                 return Ok(EventStatus::Handled);
             }
             ReedlineEvent::UniversalArgument => {
@@ -6309,7 +6339,7 @@ impl Reedline {
         if let Some(state) = self.noninc_search.as_ref() {
             lines.prompt_indicator = state.prompt_char.to_string().into();
         } else if let Some(arg) = self.pending_arg {
-            lines.prompt_indicator = format!("(arg: {}) ", arg.count()).into();
+            lines.prompt_indicator = format!("(arg: {}) ", arg.edit_count()).into();
         }
 
         let menu = self.menus.iter().find(|menu| menu.is_visible());
@@ -8363,6 +8393,29 @@ mod tests {
                 .count(),
             bells
         );
+    }
+
+    #[test]
+    fn signed_case_count_distinguishes_plain_digits_from_meta_digits() {
+        let mut rl = seam_engine(Box::<crate::Emacs>::default());
+        for (digit, expected) in [(ch('2'), "a B C"), (alt('2'), "A B C"), (ch('0'), "a b c")] {
+            rl.editor
+                .set_buffer("a b c".into(), UndoBehavior::CreateUndoPoint);
+            type_each(&mut rl, &[alt('-'), digit, alt('u')]);
+            assert_eq!(rl.current_buffer_contents(), expected);
+            assert_eq!(rl.current_insertion_point(), 5);
+            assert!(rl.pending_arg.is_none());
+        }
+    }
+
+    #[test]
+    fn plain_digit_continues_an_argument_only_while_pending() {
+        let mut rl = seam_engine(Box::<crate::Emacs>::default());
+        drive(
+            &mut rl,
+            &[ch('1'), ch('2'), alt('1'), ch('0'), ch('a'), ch('3')],
+        );
+        assert_eq!(rl.current_buffer_contents(), "12aaaaaaaaaa3");
     }
 
     #[test]
