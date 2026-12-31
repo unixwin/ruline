@@ -16,7 +16,7 @@ use std::ffi::{CStr, CString, OsStr};
 use std::fs;
 use std::io::Write;
 use std::os::raw::{c_char, c_int, c_uchar, c_void};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::{Mutex, MutexGuard, Once};
 
@@ -1735,6 +1735,19 @@ fn read_init_file_bytes(state: &mut Store, filename: &[u8], level: u32) -> std::
     Ok(())
 }
 
+/// User configuration candidate after a missing ~/.inputrc. Embedders can
+/// supply the live shell variables instead of the process environment.
+pub fn xdg_inputrc(home: Option<&Path>, config_home: Option<&Path>) -> Option<PathBuf> {
+    let config = config_home
+        .filter(|path| path.is_absolute())
+        .map(Path::to_owned)
+        .or_else(|| {
+            home.filter(|p| !p.as_os_str().is_empty())
+                .map(|p| p.join(".config"))
+        })?;
+    Some(config.join("readline").join("inputrc"))
+}
+
 fn read_init_file_impl(state: &mut Store, filename: Option<&[u8]>) -> c_int {
     let (chosen, fallback) = if let Some(filename) = filename.filter(|name| !name.is_empty()) {
         (filename.to_vec(), false)
@@ -1752,18 +1765,23 @@ fn read_init_file_impl(state: &mut Store, filename: Option<&[u8]>) -> c_int {
     };
 
     match read_init_file_bytes(state, &chosen, 0) {
-        Ok(()) => 0,
-        Err(error) => {
-            if fallback {
-                match read_init_file_bytes(state, b"/etc/inputrc", 0) {
-                    Ok(()) => 0,
-                    Err(fallback_error) => errno_from(&fallback_error),
+        Ok(()) => return 0,
+        Err(error) if !fallback => return errno_from(&error),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let home = std::env::var_os("HOME");
+            let config = std::env::var_os("XDG_CONFIG_HOME");
+            if let Some(path) = xdg_inputrc(
+                home.as_deref().map(Path::new),
+                config.as_deref().map(Path::new),
+            ) {
+                if read_init_file_bytes(state, path.as_os_str().as_bytes(), 0).is_ok() {
+                    return 0;
                 }
-            } else {
-                errno_from(&error)
             }
         }
+        Err(_) => {}
     }
+    read_init_file_bytes(state, b"/etc/inputrc", 0).map_or_else(|e| errno_from(&e), |()| 0)
 }
 
 fn glean_key_from_name(name: &[u8]) -> u8 {
