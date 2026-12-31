@@ -138,6 +138,7 @@ impl Editor {
 
     pub(crate) fn run_edit_command(&mut self, command: &EditCommand) -> EditCommandStatus {
         let initial_cursor = self.line_buffer.cursor();
+        let initial_len = self.line_buffer.len();
         let mut status = EditCommandStatus::Applied;
         // Set when an operator's motion turns out dead (a whole-line
         // target at the buffer edge): the command is cancelled below,
@@ -532,6 +533,34 @@ impl Editor {
             && self.line_buffer.cursor() == initial_cursor
         {
             return EditCommandStatus::Inapplicable;
+        }
+
+        // A dispatched command need not be an edit. Keep the kill/yank
+        // bookkeeping above, but leave both the undo stack and the open
+        // insert group alone when there was nothing to delete or insert.
+        // Do not deduplicate equal snapshots in general: converting a
+        // nonempty word is undoable even when it is already in that case.
+        if matches!(self.edit_mode, PromptEditMode::Emacs)
+            && self.line_buffer.cursor() == initial_cursor
+            && match command {
+                EditCommand::Delete
+                | EditCommand::DeleteWord
+                | EditCommand::DeleteHorizontalSpace
+                | EditCommand::Backspace
+                | EditCommand::KillLine
+                | EditCommand::CutFromStart
+                | EditCommand::CutWordLeft
+                | EditCommand::CutWordRight
+                | EditCommand::BackspaceWord => self.line_buffer.len() == initial_len,
+                EditCommand::UppercaseWord
+                | EditCommand::LowercaseWord
+                | EditCommand::CapitalizeWord => initial_cursor.head() == initial_len,
+                EditCommand::Yank => self.cut_buffer.ring_len() == 0,
+                EditCommand::YankPop => status == EditCommandStatus::Inapplicable,
+                _ => false,
+            }
+        {
+            return status;
         }
 
         let new_undo_behavior = match (command, command.edit_type()) {

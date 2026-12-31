@@ -420,6 +420,57 @@ fn chain_kill_ring_cap_evicts_oldest() {
 // C. Undo / redo chains
 // ---------------------------------------------------------------------
 
+// GNU Readline 8.3: an empty edit has no text to restore.
+// The next undo must undo the insertion, not consume an empty snapshot.
+#[rstest::rstest]
+#[case::delete_at_end(false, key(KeyCode::Delete))]
+#[case::delete_word_at_end(false, KeyEvent::new(KeyCode::Delete, KeyModifiers::CONTROL))]
+#[case::delete_absent_horizontal_space(false, alt('\\'))]
+#[case::kill_line_at_end(false, ctrl('k'))]
+#[case::kill_word_at_end(false, alt('d'))]
+#[case::upcase_at_end(false, alt('u'))]
+#[case::downcase_at_end(false, alt('l'))]
+#[case::capitalize_at_end(false, alt('c'))]
+#[case::yank_empty_ring(false, ctrl('y'))]
+#[case::yank_pop_without_yank(false, alt('y'))]
+#[case::backspace_at_start(true, key(KeyCode::Backspace))]
+#[case::discard_at_start(true, ctrl('u'))]
+#[case::rubout_word_at_start(true, ctrl('w'))]
+#[case::backward_kill_word_at_start(true, alt_key(KeyCode::Backspace))]
+fn chain_empty_edit_does_not_consume_undo(#[case] at_start: bool, #[case] edit: KeyEvent) {
+    let mut rl = new_rl();
+    press(&mut rl, ch('a'));
+    if at_start {
+        press(&mut rl, ctrl('a'));
+    }
+    press(&mut rl, edit);
+    expect(&rl, "empty edit", "a", usize::from(!at_start));
+    press(&mut rl, ctrl('_'));
+    expect(&rl, "undo insertion", "", 0);
+}
+
+#[test]
+fn chain_empty_edit_preserves_insert_group() {
+    let mut rl = new_rl();
+    press(&mut rl, ch('a'));
+    press(&mut rl, ctrl('k')); // no text to kill
+    press(&mut rl, ch('b'));
+    press(&mut rl, ctrl('_'));
+    expect(&rl, "undo contiguous insertions", "", 0);
+}
+
+#[test]
+fn chain_nonempty_case_span_is_still_undoable() {
+    let mut rl = new_rl();
+    type_str(&mut rl, "ABC");
+    press(&mut rl, ctrl('a'));
+    press(&mut rl, alt('u')); // case already correct, but a real span
+    press(&mut rl, ctrl('_'));
+    assert_eq!(buf(&rl), "ABC", "undo case command");
+    press(&mut rl, ctrl('_'));
+    expect(&rl, "undo insertion", "", 0);
+}
+
 #[test]
 fn chain_undo_walks_back_step_by_step() {
     let mut rl = new_rl();
@@ -623,6 +674,104 @@ fn chain_undo_stops_at_recall_boundary_after_typed_prefix() {
 // ---------------------------------------------------------------------
 // D. Reverse incremental search (C-r) chains
 // ---------------------------------------------------------------------
+
+/// Assert what is actually shown in the search frame, not the ordinary
+/// editor buffer (which is intentionally untouched until search finishes).
+fn expect_search_frame(rl: &mut Reedline, text: &str, column: u16) {
+    let prompt = DefaultPrompt::new(
+        crate::DefaultPromptSegment::Empty,
+        crate::DefaultPromptSegment::Empty,
+    );
+    rl.history_search_paint(&prompt).unwrap();
+    let mut vt = vt100::Parser::new(24, 100, 0);
+    vt.process(rl.painter.captured_for_test());
+    let (row, col) = vt.screen().cursor_position();
+    let frame = vt.screen().rows(0, 100).nth(row as usize).unwrap();
+    let label = frame
+        .strip_suffix(text)
+        .expect("search frame shows candidate");
+    assert_eq!(
+        col,
+        label.width() as u16 + column,
+        "visible cursor in {frame:?}"
+    );
+}
+
+fn search_frame_engine() -> Reedline {
+    let mut rl = new_rl();
+    rl.painter = Painter::new(W::capture());
+    rl.painter.force_prompt_anchored_for_test(0);
+    rl.painter.handle_resize(100, 24);
+    seed_history(&mut rl, &["echo red", "git log", "echo blue", "pwd"]);
+    rl
+}
+
+#[rstest::rstest]
+#[case('p', "pwd", 0)]
+#[case('b', "echo blue", 5)]
+#[case('l', "echo blue", 6)]
+#[case('g', "git log", 6)]
+#[case('e', "echo blue", 8)]
+fn chain_isearch_frame_tracks_match(#[case] query: char, #[case] line: &str, #[case] col: u16) {
+    let mut rl = search_frame_engine();
+    press(&mut rl, ctrl('r'));
+    press(&mut rl, ch(query));
+    expect_search_frame(&mut rl, line, col);
+}
+
+#[test]
+fn chain_isearch_frame_repeats_within_line_before_older_entry() {
+    let mut rl = search_frame_engine();
+    press(&mut rl, ctrl('r'));
+    press(&mut rl, ch('e'));
+    press(&mut rl, ctrl('r'));
+    expect_search_frame(&mut rl, "echo blue", 0);
+    press(&mut rl, ctrl('r'));
+    expect_search_frame(&mut rl, "echo red", 6);
+}
+
+#[test]
+fn chain_isearch_frame_retains_last_hit_after_failure() {
+    let mut rl = search_frame_engine();
+    press(&mut rl, ctrl('r'));
+    type_str(&mut rl, "pZ");
+    expect_search_frame(&mut rl, "pwd", 0);
+    press(&mut rl, ctrl('f'));
+    press(&mut rl, ch('X'));
+    expect(&rl, "edit from last good match", "pXwd", 2);
+}
+
+#[test]
+fn chain_isearch_frame_displays_draft_at_entry() {
+    let mut rl = search_frame_engine();
+    type_str(&mut rl, "draft");
+    press(&mut rl, ctrl('b'));
+    press(&mut rl, ctrl('r'));
+    expect_search_frame(&mut rl, "draft", 4);
+}
+
+#[test]
+fn chain_isearch_frame_repeats_overlapping_utf8_matches() {
+    let mut rl = search_frame_engine();
+    seed_history(&mut rl, &["ééé"]);
+    press(&mut rl, ctrl('r'));
+    type_str(&mut rl, "éé");
+    expect_search_frame(&mut rl, "ééé", 1);
+    press(&mut rl, ctrl('r'));
+    expect_search_frame(&mut rl, "ééé", 0);
+}
+
+#[test]
+fn chain_isearch_frame_does_not_restart_after_erasing_at_oldest_match() {
+    let mut rl = search_frame_engine();
+    press(&mut rl, ctrl('r'));
+    press(&mut rl, ch('r'));
+    press(&mut rl, key(KeyCode::Backspace));
+    press(&mut rl, ch('g'));
+    expect_search_frame(&mut rl, "echo red", 5);
+    press(&mut rl, ctrl('e'));
+    expect(&rl, "finish on last match", "echo red", 8);
+}
 
 #[test]
 fn chain_isearch_narrows_per_keystroke() {
