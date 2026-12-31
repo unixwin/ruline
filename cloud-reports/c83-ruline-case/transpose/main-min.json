@@ -1,0 +1,869 @@
+{
+  "gnu": [
+    "8.3 803",
+    "upcase-word 1",
+    "downcase-word 1",
+    "capitalize-word 1",
+    "upcase-line 0",
+    "downcase-line 0",
+    "capitalize-line 0"
+  ],
+  "ruline": [
+    "8.3 803",
+    "upcase-word 1",
+    "downcase-word 1",
+    "capitalize-word 1",
+    "upcase-line 0",
+    "downcase-line 0",
+    "capitalize-line 0"
+  ],
+  "sha256": [
+    "2aa98955343dfce0f4b3ebc589a8b0e0c65dc7f762ba006c888ed3d2f460abb3",
+    "95060e50ff32c681d2a89e448412252794149278122c319e45a9e5a4d0bd5e2f"
+  ],
+  "results": {
+    "up-shift": {
+      "line": "|f",
+      "keys": "M-U",
+      "input_hex": "66021b551d0d",
+      "gnu": {
+        "buffer": "F",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206608460d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "f",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d661b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d661b5b306d0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "down-shift": {
+      "line": "|A",
+      "keys": "M-L",
+      "input_hex": "41021b4c1d0d",
+      "gnu": {
+        "buffer": "a",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e204108610d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "A",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d411b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d411b5b306d0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "cap-shift": {
+      "line": "|d",
+      "keys": "M-C",
+      "input_hex": "64021b431d0d",
+      "gnu": {
+        "buffer": "D",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206408440d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "d",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d641b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d641b5b306d0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "line-down": {
+      "line": "|A",
+      "keys": "M-1 2 M-l",
+      "input_hex": "41021b31321b6c1d0d",
+      "gnu": {
+        "buffer": "a",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e2041080d1b5b3240286172673a2031291b5b4308081b5b3140321b5b431b5b430d1b5b335070726f62653e1b5b43610d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "2a",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d32611b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-up": {
+      "line": "o|",
+      "keys": "M-- M-u",
+      "input_hex": "6f1b2d1b751d0d",
+      "gnu": {
+        "buffer": "O",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206f0d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b43084f0d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "o",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d6f1b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-down": {
+      "line": "O|",
+      "keys": "M-- M-l",
+      "input_hex": "4f1b2d1b6c1d0d",
+      "gnu": {
+        "buffer": "o",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e204f0d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b43086f0d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "O",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d4f1b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-cap": {
+      "line": "f|",
+      "keys": "M-- M-c",
+      "input_hex": "661b2d1b631d0d",
+      "gnu": {
+        "buffer": "F",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e20660d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b4308460d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "f",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d661b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-mid": {
+      "line": "m|d",
+      "keys": "M-- M-u",
+      "input_hex": "6d64021b2d1b751d0d",
+      "gnu": {
+        "buffer": "Md",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206d64080d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b43084d0d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "mD",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d6d441b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-gap": {
+      "line": "A|F",
+      "keys": "M-- M-l",
+      "input_hex": "4146021b2d1b6c1d0d",
+      "gnu": {
+        "buffer": "aF",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e204146080d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b4308610d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "Af",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d41661b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-bol": {
+      "line": "|R",
+      "keys": "M-- M-l",
+      "input_hex": "52021b2d1b6c1d0d",
+      "gnu": {
+        "buffer": "R",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e2052080d1b5b3240286172673a2031291b5b430808081b5b31402d1b5b431b5b431b5b430d1b5b335070726f62653e1b5b430d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "r",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d721b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-two": {
+      "line": "e|",
+      "keys": "M-- 2 M-u",
+      "input_hex": "651b2d321b751d0d",
+      "gnu": {
+        "buffer": "E",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e20650d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b4308080808321b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b4308450d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "e2",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d65321b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-meta": {
+      "line": "a|",
+      "keys": "M-- M-c",
+      "input_hex": "611b2d1b631d0d",
+      "gnu": {
+        "buffer": "A",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e20610d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b4308410d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "a",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d611b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-long": {
+      "line": "m|",
+      "keys": "M-- M-u",
+      "input_hex": "6d1b2d1b751d0d",
+      "gnu": {
+        "buffer": "M",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206d0d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b43084d0d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "m",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d6d1b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-utf8": {
+      "line": "É|",
+      "keys": "M-- M-l",
+      "input_hex": "c3891b2d1b6c1d0d",
+      "gnu": {
+        "buffer": "é",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e20c3890d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b4308c3a90d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "É",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376dc3891b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-line": {
+      "line": "C|",
+      "keys": "M-- 9 M-l",
+      "input_hex": "431b2d391b6c1d0d",
+      "gnu": {
+        "buffer": "c",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e20430d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b4308080808391b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b4308630d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "C9",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d43391b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "back-zero": {
+      "line": "|",
+      "keys": "M-- 0 M-u",
+      "input_hex": "1b2d301b751d0d",
+      "gnu": {
+        "buffer": "",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e200d286172673a203129200808081b5b31402d1b5b431b5b431b5b43080808081b5b3150301b5b431b5b430d1b5b325070726f62653e200d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "0",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d301b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-empty": {
+      "line": "|",
+      "keys": "C-t",
+      "input_hex": "141d0d",
+      "gnu": {
+        "buffer": "",
+        "point": 0,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e20070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d1b5b306d0d0a"
+      },
+      "diff": [
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-one": {
+      "line": "q|",
+      "keys": "C-t",
+      "input_hex": "71141d0d",
+      "gnu": {
+        "buffer": "q",
+        "point": 1,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e2071070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "q",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d711b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d711b5b306d0d0a"
+      },
+      "diff": [
+        "point",
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-bol": {
+      "line": "|bc",
+      "keys": "C-t",
+      "input_hex": "626301141d0d",
+      "gnu": {
+        "buffer": "bc",
+        "point": 0,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e2062630808070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "cb",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d63621b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point",
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-wide": {
+      "line": "é|",
+      "keys": "C-t",
+      "input_hex": "c3a9141d0d",
+      "gnu": {
+        "buffer": "é",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e20c3a90d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "é",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376dc3a91b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376dc3a91b5b306d0d0a"
+      },
+      "diff": [
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-clamp": {
+      "line": "ab|",
+      "keys": "M-2 C-t",
+      "input_hex": "61621b32141d0d",
+      "gnu": {
+        "buffer": "ba",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e2061620d1b5b3240286172673a2031291b5b431b5b431b5b430808080808321b5b431b5b431b5b431b5b430d1b5b325070726f62653e1b5b431b5b431b5b43080862610d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "ab",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d61621b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-plain": {
+      "line": "ab|",
+      "keys": "M-1 0 C-t",
+      "input_hex": "61621b3130141d0d",
+      "gnu": {
+        "buffer": "ba",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e2061620d1b5b3240286172673a2031291b5b431b5b431b5b43080808081b5b3140301b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b431b5b43080862610d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "a0b",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d6130621b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-end2": {
+      "line": "cd|",
+      "keys": "M-2 C-t",
+      "input_hex": "63641b32141d0d",
+      "gnu": {
+        "buffer": "dc",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e2063640d1b5b3240286172673a2031291b5b431b5b431b5b430808080808321b5b431b5b431b5b431b5b430d1b5b325070726f62653e1b5b431b5b431b5b43080864630d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "cd",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d63641b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-back": {
+      "line": "a|d",
+      "keys": "M-- C-t",
+      "input_hex": "6164021b2d141d0d",
+      "gnu": {
+        "buffer": "ad",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206164080d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b430d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "da",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d64611b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-back2": {
+      "line": "c|d",
+      "keys": "M-- 2 C-t",
+      "input_hex": "6364021b2d32141d0d",
+      "gnu": {
+        "buffer": "cd",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206364080d1b5b3240286172673a2031291b5b431b5b43080808081b5b31402d1b5b431b5b431b5b431b5b4308080808321b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b430d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "cd2",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d6364321b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "char-bol2": {
+      "line": "|bc",
+      "keys": "C-t",
+      "input_hex": "626301141d0d",
+      "gnu": {
+        "buffer": "bc",
+        "point": 0,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e2062630808070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "cb",
+        "point": 2,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d63621b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point",
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-empty": {
+      "line": "|",
+      "keys": "M-t",
+      "input_hex": "1b741d0d",
+      "gnu": {
+        "buffer": "",
+        "point": 0,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e20070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d1b5b306d0d0a"
+      },
+      "diff": [
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-one": {
+      "line": "|",
+      "keys": "M-t",
+      "input_hex": "1b741d0d",
+      "gnu": {
+        "buffer": "",
+        "point": 0,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e20070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d1b5b306d0d0a"
+      },
+      "diff": [
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-bol": {
+      "line": "|",
+      "keys": "M-t",
+      "input_hex": "1b741d0d",
+      "gnu": {
+        "buffer": "",
+        "point": 0,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e20070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d1b5b306d0d0a"
+      },
+      "diff": [
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-first": {
+      "line": "|",
+      "keys": "M-t",
+      "input_hex": "1b741d0d",
+      "gnu": {
+        "buffer": "",
+        "point": 0,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e20070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d1b5b306d0d0a"
+      },
+      "diff": [
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-shift": {
+      "line": "c f|",
+      "keys": "M-T",
+      "input_hex": "6320661b541d0d",
+      "gnu": {
+        "buffer": "f c",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206320660808086620630d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "c f",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d6320661b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-plain": {
+      "line": "b c|",
+      "keys": "M-1 2 M-t",
+      "input_hex": "6220631b31321b741d0d",
+      "gnu": {
+        "buffer": "c b",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206220630d1b5b3240286172673a2031291b5b431b5b431b5b431b5b4308080808081b5b3140321b5b431b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b431b5b431b5b430808086320620d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "c2 b",
+        "point": 4,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d633220621b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-bells": {
+      "line": "|",
+      "keys": "M-t M-t",
+      "input_hex": "1b741b741d0d",
+      "gnu": {
+        "buffer": "",
+        "point": 0,
+        "bells": 2,
+        "wire_hex": "1b5b3f323030346870726f62653e2007070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d1b5b306d0d0a"
+      },
+      "diff": [
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-two": {
+      "line": "a b |",
+      "keys": "M-2 M-t",
+      "input_hex": "612062201b321b741d0d",
+      "gnu": {
+        "buffer": "b  a",
+        "point": 4,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e20612062200d1b5b3240286172673a2031291b5b431b5b431b5b431b5b431b5b4308080808080808321b5b431b5b431b5b431b5b431b5b431b5b430d1b5b325070726f62653e1b5b431b5b431b5b431b5b431b5b4308080808622020610d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "a  b",
+        "point": 4,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d612020621b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-end2": {
+      "line": "b c|",
+      "keys": "M-2 M-t",
+      "input_hex": "6220631b321b741d0d",
+      "gnu": {
+        "buffer": "c b",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206220630d1b5b3240286172673a2031291b5b431b5b431b5b431b5b43080808080808321b5b431b5b431b5b431b5b431b5b430d1b5b325070726f62653e1b5b431b5b431b5b431b5b430808086320620d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "b c",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d6220631b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-over": {
+      "line": " b c|",
+      "keys": "M-9 M-t",
+      "input_hex": "206220631b391b741d0d",
+      "gnu": {
+        "buffer": "c  b",
+        "point": 4,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e20206220630d1b5b3240286172673a2031291b5b431b5b431b5b431b5b431b5b4308080808080808391b5b431b5b431b5b431b5b431b5b431b5b430d1b5b325070726f62653e1b5b431b5b431b5b431b5b431b5b4308080808632020620d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": " c b",
+        "point": 4,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d206320621b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-back": {
+      "line": "a |c",
+      "keys": "M-- M-t",
+      "input_hex": "612063021b2d1b741d0d",
+      "gnu": {
+        "buffer": "a c",
+        "point": 2,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e20612063080d1b5b3240286172673a2031291b5b431b5b431b5b4308080808081b5b31402d1b5b431b5b431b5b431b5b431b5b430d1b5b335070726f62653e1b5b431b5b431b5b43070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "c a",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d6320611b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point",
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-back2": {
+      "line": "|",
+      "keys": "M-- 2 M-t",
+      "input_hex": "1b2d321b741d0d",
+      "gnu": {
+        "buffer": "",
+        "point": 0,
+        "bells": 1,
+        "wire_hex": "1b5b3f323030346870726f62653e200d286172673a203129200808081b5b31402d1b5b431b5b431b5b43080808321b5b431b5b430d1b5b335070726f62653e20070d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "2",
+        "point": 1,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b5b33376d321b5b306d1b371b381b5b3f3235681b5b3f323032366c1b5b4a0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point",
+        "bells"
+      ],
+      "verdict": "DIVERGENCE"
+    },
+    "word-bol2": {
+      "line": "|b c",
+      "keys": "M-2 M-t",
+      "input_hex": "622063011b321b741d0d",
+      "gnu": {
+        "buffer": "c b",
+        "point": 3,
+        "bells": 0,
+        "wire_hex": "1b5b3f323030346870726f62653e206220630808080d1b5b3240286172673a2031291b5b43080808321b5b431b5b430d1b5b325070726f62653e1b5b436320620d0a1b5b3f323030346c0d"
+      },
+      "ruline": {
+        "buffer": "b c",
+        "point": 0,
+        "bells": 0,
+        "wire_hex": "1b5b3f32356c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d1b5b306d1b381b5b3f3235681b5b3f323032366c1b5b366e1b5b306d1b5b3f32356c1b5b3f32303236681b5b313b32481b5b4a1b5b313b31481b5b39326d70726f62653e201b5b39366d1b5b33356d1b5b306d1b5b306d1b371b5b33376d6220631b5b306d1b381b5b3f3235681b5b3f323032366c1b5b4a1b5b33376d6220631b5b306d0d0a"
+      },
+      "diff": [
+        "buffer",
+        "point"
+      ],
+      "verdict": "DIVERGENCE"
+    }
+  }
+}
