@@ -70,5 +70,16 @@
   ["word-over",   "a| b c",         "M-9 M-t"],
   ["word-back",   "a b| c",         "M-- M-t"],
   ["word-back2",  "a b c d|",       "M-- 2 M-t"],
-  ["word-bol2",   "|a b c",         "M-2 M-t"]
+  ["word-bol2",   "|a b c",         "M-2 M-t"],
+
+  ["undo-up",     "|aa bb cc",      "M-u C-_"],
+  ["undo-up2",    "|aa bb cc",      "M-2 M-u C-_"],
+  ["undo-down",   "|a",             "M-l C-_"],
+  ["undo-eol",    "abc|",           "M-u C-_"],
+  ["undo-back",   "one| two",       "M-- M-u C-_"],
+  ["undo-mid",    "a|bc",           "C-t C-_"],
+  ["undo-char",   "abc|",           "C-t C-_"],
+  ["undo-char2",  "ab|cd",          "M-2 C-t C-_"],
+  ["undo-word",   "a| b c",         "M-t C-_"],
+  ["undo-word2",  "a |b c",         "M-2 M-t C-_"]
 ]

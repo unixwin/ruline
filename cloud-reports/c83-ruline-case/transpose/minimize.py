@@ -30,8 +30,10 @@ def smaller(line, keys):
         if len(script(alternative, keys)) < len(script(line, keys)):
             yield alternative, keys
     tokens = keys.split()
-    for i in range(len(tokens) - 1):
-        for j in range(i + 1, len(tokens)):
+    # Keep the case/transpose key and any trailing undo together.
+    prefix = len(tokens) - (2 if tokens[-1] == "C-_" else 1)
+    for i in range(prefix):
+        for j in range(i + 1, prefix + 1):
             yield line, " ".join(tokens[:i] + tokens[j:])
 
 
